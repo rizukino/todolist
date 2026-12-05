@@ -183,10 +183,22 @@ class LocalRepository implements TaskRepository {
     final (lists, seed) = await InMemoryRepository().load();
     final raw = await prefs.getString(_key);
     final tasks = raw == null ? seed : [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
+    // Data contoh lama (sebelum v2): ganti nama anak, tambah contoh Miqdad. Isian pengguna tidak disentuh.
+    var changed = raw == null;
+    if (raw != null && await prefs.getString('seed_v') != '2') {
+      for (final t in tasks) {
+        if (t.title == 'Jemput Alya les piano') t.title = 'Jemput Malik les piano';
+      }
+      if (!tasks.any((t) => t.title.contains('Miqdad'))) tasks.addAll(seed.where((t) => t.title.contains('Miqdad')));
+      changed = true;
+    }
     _tasks
       ..clear()
       ..addEntries(tasks.map((t) => MapEntry(t.id, t)));
-    if (raw == null) await _flush();
+    if (changed) {
+      await _flush();
+      await prefs.setString('seed_v', '2');
+    }
     return (lists, tasks);
   }
 

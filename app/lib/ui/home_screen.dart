@@ -257,6 +257,20 @@ class _TodayView extends StatelessWidget {
             child: Text(store.greeting.replaceFirst(', ', ',\n'), style: k.display.copyWith(color: k.ink, height: 1.08)),
           ),
         ),
+        if (store.userName.trim().isEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => _editName(context, store),
+              style: TextButton.styleFrom(
+                foregroundColor: k.isDark ? k.primary : k.strong,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 40),
+                alignment: Alignment.centerLeft,
+              ),
+              child: const Text('+ Isi namamu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            ),
+          ),
         const SizedBox(height: 16),
         if (tasks.isEmpty)
           BeresCard(
