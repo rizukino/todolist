@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beres</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600,100,1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: meja demo yang tenang, sama dengan prototype Ritme HR
+   IDEA: HP sungguhan di samping panel demo; satu tombol geser untuk HP atau web
+   PICTURE: HP yang menjalankan Beres asli, atau jendela browser untuk versi web
+   COLOUR and TYPE: netral hangat, aksen mengikuti tema Beres yang dipilih; Fraunces untuk judul, Plus Jakarta Sans untuk isi
+   LAYOUT: bar atas lengket, HP kiri 400px dan panel kanan; satu kolom di bawah 900px */
+:root{
+  --bg:#EFEDEC; --surface:#FFFFFF; --surface-2:#F6F4F3; --ink:#24181F; --ink-2:#5A4D55; --ink-3:#85777F; --line:#E2DCDA;
+  --accent:#CC3762; --accent-ink:#FFFFFF; --accent-soft:#FBE3EA; --bezel:#141216;
+  --shadow:0 1px 2px rgba(36,24,31,.06),0 10px 30px rgba(36,24,31,.08);
+  --f-display:"Fraunces",Georgia,serif; --f-body:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --spring:cubic-bezier(.32,1.32,.5,1); --out:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121014; --surface:#1B181D; --surface-2:#221F25; --ink:#EFE9EC; --ink-2:#BDB2B8; --ink-3:#8E8389; --line:#2F2A31;
+  --accent-soft:#3A1E28; --bezel:#050406; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121014; --surface:#1B181D; --surface-2:#221F25; --ink:#EFE9EC; --ink-2:#BDB2B8; --ink-3:#8E8389; --line:#2F2A31;
+  --accent-soft:#3A1E28; --bezel:#050406; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35); color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--f-body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:clip}
+/* Terang <-> gelap: semua warna berpindah pelan, tidak berkedip. */
+body,.topbar,.seg,.seg-ind,.dev,.card,.browser,.bchrome,.url,.link-btn,.panel p,.eyebrow,.disclaim{transition:background-color .5s var(--out),color .5s var(--out),border-color .5s var(--out),box-shadow .5s var(--out)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+h1,h2{font-family:var(--f-display);font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin:0}
+.wrap{max-width:1200px;margin:0 auto;padding-inline:16px}
+.eyebrow{font-size:12px;font-weight:600;color:var(--ink-3)}
+
+.topbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-block:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:11px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-family:var(--f-display);font-weight:600;font-size:19px;transition:background-color .5s var(--out)}
+.brand b{font-family:var(--f-display);font-weight:600;font-size:18px;display:block;line-height:1.1}
+.brand small{color:var(--ink-3);font-size:12px}
+.seg{position:relative;display:flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:100%}
+.seg button{position:relative;z-index:1;border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:600;font-size:13px;color:var(--ink-2);white-space:nowrap;transition:color .25s}
+.seg button[aria-selected="true"]{color:var(--ink)}
+.seg-ind{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:9px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .45s var(--spring),width .45s var(--spring),background-color .5s var(--out)}
+
+.stage{display:grid;grid-template-columns:400px minmax(0,1fr);gap:40px;align-items:start;padding-block:28px 48px}
+@media (max-width:900px){.stage{grid-template-columns:minmax(0,1fr);gap:28px}}
+.phone-col{display:flex;justify-content:center}
+.slot{position:relative;transition:width .5s var(--out),height .5s var(--out)}
+.phone{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--bezel);padding:var(--bez);border-radius:calc(var(--r) + var(--bez));box-shadow:0 0 0 2px var(--rim),0 30px 60px -20px rgba(10,20,30,.45),inset 0 0 0 1px rgba(255,255,255,.06);transition:transform .5s var(--out),border-radius .5s var(--out),box-shadow .5s var(--out),padding .5s var(--out)}
+.screen{position:relative;overflow:hidden;border-radius:var(--r);background:var(--appbg);transition:width .5s var(--out),height .5s var(--out),border-radius .5s var(--out),background-color .5s var(--out)}
+.sb{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 var(--sbpad);font-weight:600;color:var(--sbink);z-index:2;font-family:-apple-system,"SF Pro Text",Roboto,system-ui,sans-serif;transition:color .5s var(--out),height .5s var(--out)}
+.sb span{display:flex;gap:5px;align-items:center}
+.island{position:absolute;left:50%;transform:translateX(-50%);background:#000;z-index:3;transition:all .5s var(--out)}
+.screen iframe{position:absolute;left:0;border:0;width:100%;background:var(--appbg);transition:top .5s var(--out),height .5s var(--out),background-color .5s var(--out)}
+.bottom{position:absolute;left:0;right:0;bottom:0;background:var(--tabbg);z-index:1;transition:background-color .5s var(--out),height .5s var(--out)}
+.bar{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;height:5px;border-radius:9px;background:var(--sbink);opacity:.85;transition:all .5s var(--out)}
+
+.panel h1{font-size:30px;line-height:1.15;max-width:18ch;margin-top:4px}
+.panel>p{color:var(--ink-2);max-width:60ch;margin:10px 0 0}
+.devs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+@media (max-width:420px){.devs{grid-template-columns:minmax(0,1fr)}}
+.dev{display:flex;gap:12px;align-items:center;text-align:left;padding:14px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);transition:border-color .25s,box-shadow .25s,transform .3s var(--spring),background-color .5s var(--out)}
+.dev:active{transform:scale(.97)}
+.dev[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dev b{display:block;font-size:14px}
+.dev small{color:var(--ink-3);font-size:12px}
+.dev i{flex:none;width:14px;height:24px;border-radius:4px;border:2px solid var(--ink-3);transition:border-color .25s}
+.dev[aria-checked="true"] i{border-color:var(--accent)}
+.card{margin-top:16px;padding:14px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.card h2{font-size:18px;margin-bottom:6px}
+.card ol{margin:0;padding-left:20px;color:var(--ink-2)}
+.card li{padding:3px 0}
+.link-btn{margin-top:14px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600;font-size:13.5px;transition:transform .3s var(--spring),background-color .5s var(--out)}
+.link-btn:active{transform:scale(.96)}
+.disclaim{margin-top:16px;font-size:12.5px;color:var(--ink-3);max-width:60ch}
+
+.browser{margin-block:28px 48px;border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--line);box-shadow:0 30px 60px -24px rgba(10,20,30,.35)}
+.bchrome{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.dots{display:flex;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.url{flex:1;max-width:420px;margin-inline:auto;text-align:center;font-size:12.5px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.browser iframe{display:block;width:100%;height:max(560px,calc(100vh - 190px));border:0;background:var(--appbg,#FFF4F3)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand"><span class="logo">B</span><div><b>Beres</b><small>To-do list · prototype</small></div></div>
+    <nav class="seg" id="viewTabs" role="tablist" aria-label="Tampilan">
+      <span class="seg-ind" id="segInd"></span>
+      <button role="tab" data-view="hp" aria-selected="true">Aplikasi HP</button>
+      <button role="tab" data-view="web" aria-selected="false">Versi Web</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="v-hp" class="view wrap">
+    <div class="stage">
+      <div class="phone-col"><div class="slot" id="slot"><div class="phone" id="phone"><div class="screen" id="screen">
+        <iframe id="appHp" title="Beres di HP"></iframe>
+        <div class="sb" id="sb"><span id="sbTime"></span><span id="sbIcons"></span></div>
+        <div class="island" id="island"></div>
+        <div class="bottom" id="bottom"><div class="bar" id="bar"></div></div>
+      </div></div></div></div>
+
+      <div class="panel">
+        <span class="eyebrow">Panel demo</span>
+        <h1>Coba Beres di HP, lalu buka versi webnya</h1>
+        <p>Layar di kiri menjalankan Beres yang asli: centang tugas, tambah tugas, ganti tema. Pilih HP di bawah untuk melihat ukurannya. Tugas yang kamu buat juga muncul di <b>Versi Web</b>.</p>
+        <div class="devs" id="devs" role="radiogroup" aria-label="Pilih HP"></div>
+        <div class="card">
+          <h2>Yang bisa dicoba</h2>
+          <ol>
+            <li>Pilih tema, isi nama, lalu tekan <b>Lanjut</b>.</li>
+            <li>Centang tugas untuk melihat selebrasi tiap tema.</li>
+            <li>Buka <b>Kirim laporan bulanan</b>, ubah prioritas dan pengulangannya.</li>
+            <li>Pindah ke tab <b>Mendatang</b> dan <b>List</b>.</li>
+          </ol>
+        </div>
+        <button class="link-btn" id="reset" type="button">Ulangi demo dari awal</button>
+        <p class="disclaim">Ukuran layar, status bar, dan area bawah meniru tiap HP. Huruf, getar, dan kecepatan tetap mengikuti perangkatmu. Ukuran Galaxy A55 dan Redmi Note 15 adalah perkiraan.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-web" class="view wrap" hidden>
+    <div class="browser">
+      <div class="bchrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">beres.app</div><div style="width:45px"></div></div>
+      <iframe id="appWeb" title="Beres versi web"></iframe>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const devices = [
+  {id:'ip15', name:'iPhone 15', w:393, h:852, r:55, bez:12, rim:'#f1d6da', ios:true, top:54, bottom:34, isl:[125,37,11,19], spec:'6,1″ · 393 × 852'},
+  {id:'ip17p', name:'iPhone 17 Pro', w:402, h:874, r:60, bez:11, rim:'#2b3a55', ios:true, top:58, bottom:34, isl:[125,37,12,19], spec:'6,3″ · 402 × 874'},
+  {id:'a55', name:'Galaxy A55', w:384, h:832, r:30, bez:11, rim:'#b9c8de', ios:false, top:32, bottom:20, isl:[11,11,11,6], spec:'6,6″ · ±384 × 832'},
+  {id:'rn15', name:'Redmi Note 15', w:393, h:873, r:36, bez:10, rim:'#3a3d44', ios:false, top:34, bottom:20, isl:[11,11,12,6], spec:'6,77″ · ±393 × 873'},
+];
+const themes = {mekar:{bg:'#FFF4F3', tab:'#FFFFFF', ink:'#4A1F3D', accent:'#CC3762'}, tangguh:{bg:'#0E1729', tab:'#17233B', ink:'#EAF0F8', accent:'#3C8CFF'}, kalem:{bg:'#ECEFE8', tab:'#F9F9F5', ink:'#22302A', accent:'#567A5E'}};
+const iconsIos = '<svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg><svg width="15" height="11" viewBox="0 0 15 11"><path fill="currentColor" d="M7.5 2.2c2 0 3.9.8 5.3 2.1l1.1-1.1A9 9 0 0 0 7.5.6 9 9 0 0 0 1.1 3.2l1.1 1.1A7.5 7.5 0 0 1 7.5 2.2Zm0 3.1c1.2 0 2.3.4 3.1 1.2l1.1-1.1a6 6 0 0 0-8.4 0l1.1 1.1c.8-.8 1.9-1.2 3.1-1.2Zm0 3.1c-.5 0-1 .2-1.3.5L7.5 10.2l1.3-1.3c-.3-.3-.8-.5-1.3-.5Z"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="23.5" y="4" width="1.5" height="4" rx=".75" fill="currentColor" opacity=".4"/></svg>';
+const iconsDroid = '<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="M7 2.5a9 9 0 0 1 6.4 2.6L7 12.5.6 5.1A9 9 0 0 1 7 2.5Z"/></svg><svg width="13" height="13" viewBox="0 0 13 13"><path fill="currentColor" d="M12.5 1v11.5H1Z"/></svg><svg width="9" height="14" viewBox="0 0 9 14"><rect x="1" y="1.5" width="7" height="12" rx="1.5" fill="currentColor"/><rect x="3" y=".3" width="3" height="1.5" rx=".5" fill="currentColor"/></svg>';
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+let dev = devices.find(d => d.id === store.get('sim_dev')) || devices[0];
+let view = 'hp', dirty = {hp:false, web:false};
+
+/* ---------- warna mengikuti tema Beres ---------- */
+function appTheme() {
+  const t = (store.get('theme') || '').replace(/"/g, ''), on = /true/.test(store.get('onboarded') || '');
+  const x = themes[t] || themes.mekar;
+  return on ? x : {...x, tab: x.bg};
+}
+function recolor() {
+  const t = appTheme(), p = $('#phone'), root = document.documentElement.style;
+  p.style.setProperty('--appbg', t.bg); p.style.setProperty('--tabbg', t.tab); p.style.setProperty('--sbink', t.ink);
+  root.setProperty('--accent', t.accent); root.setProperty('--appbg', t.bg);
+}
+
+/* ---------- HP ---------- */
+function clock() { const d = new Date(); return d.getHours() + (d.getMinutes() < 10 ? ':0' : ':') + d.getMinutes(); }
+function layoutPhone() {
+  const p = $('#phone'), s = $('#screen'), d = dev;
+  p.style.setProperty('--bez', d.bez + 'px'); p.style.setProperty('--r', d.r + 'px'); p.style.setProperty('--rim', d.rim);
+  p.style.setProperty('--sbpad', (d.ios ? 34 : 20) + 'px');
+  s.style.width = d.w + 'px'; s.style.height = d.h + 'px';
+  const sb = $('#sb'); sb.style.height = d.top + 'px'; sb.style.fontSize = d.ios ? '16px' : '13px';
+  $('#sbIcons').innerHTML = d.ios ? iconsIos : iconsDroid;
+  const [w, h, t, r] = d.isl; Object.assign($('#island').style, {width: w + 'px', height: h + 'px', top: t + 'px', borderRadius: r + 'px'});
+  const f = $('#appHp'); f.style.top = d.top + 'px'; f.style.height = (d.h - d.top - d.bottom) + 'px';
+  $('#bottom').style.height = d.bottom + 'px';
+  Object.assign($('#bar').style, {width: (d.ios ? 134 : 108) + 'px', height: (d.ios ? 5 : 4) + 'px'});
+  fit();
+}
+function fit() {
+  const col = $('.phone-col').clientWidth || 400, W = dev.w + 2 * dev.bez, H = dev.h + 2 * dev.bez;
+  const k = Math.min(1, col / W, Math.max(.5, (innerHeight - 90) / H));
+  $('#phone').style.transform = `scale(${k})`;
+  $('#slot').style.width = W * k + 'px'; $('#slot').style.height = H * k + 'px';
+}
+function renderDevs() {
+  $('#devs').innerHTML = '';
+  for (const d of devices) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'dev'; b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(d === dev));
+    const i = document.createElement('i'), t = document.createElement('span'), n = document.createElement('b'), sm = document.createElement('small');
+    n.textContent = d.name; sm.textContent = d.spec; t.append(n, sm); b.append(i, t);
+    b.addEventListener('click', () => { dev = d; store.set('sim_dev', d.id); $$('.dev').forEach((x, j) => x.setAttribute('aria-checked', String(devices[j] === d))); layoutPhone(); });
+    $('#devs').append(b);
+  }
+}
+
+/* ---------- tampilan atas: HP / Web (sama dengan Ritme HR) ---------- */
+function moveInd(instant) {
+  const seg = $('#viewTabs'), b = seg.querySelector('button[aria-selected="true"]'), ind = $('#segInd');
+  if (instant) ind.style.transition = 'none';
+  ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 3}px)`;
+  if (instant) { ind.getBoundingClientRect(); ind.style.transition = ''; }
+}
+function load(f) { f.src = 'app/index.html'; }
+function setView(v, push = true) {
+  if (!['hp', 'web'].includes(v)) v = 'hp';
+  view = v;
+  $$('#viewTabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  $$('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
+  moveInd();
+  if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  const f = v === 'hp' ? $('#appHp') : $('#appWeb');
+  if (!f.src || dirty[v]) { dirty[v] = false; load(f); } // muat ulang kalau tugas diubah di tampilan lain
+  if (v === 'hp') fit();
+  if (!RM) $('#v-' + v).animate([{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)'});
+}
+$('#viewTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+addEventListener('hashchange', () => setView(location.hash.slice(1), false));
+
+/* Aplikasi menulis ke penyimpanan yang sama: warna ikut berubah, tampilan lain ditandai perlu dimuat ulang. */
+addEventListener('storage', e => {
+  if (e.key === 'theme' || e.key === 'onboarded') recolor();
+  if (e.key === 'tasks_v1' || e.key === 'name' || e.key === 'theme') dirty[view === 'hp' ? 'web' : 'hp'] = true;
+});
+$('#reset').addEventListener('click', () => {
+  try { for (const k of ['tasks_v1', 'theme', 'onboarded', 'name', 'seed_v', 'seed_snapshot']) localStorage.removeItem(k); } catch (e) {}
+  recolor(); load($('#appHp')); dirty.web = true;
+});
+
+const ro = new ResizeObserver(() => { fit(); moveInd(true); }); ro.observe(document.body);
+setInterval(() => { $('#sbTime').textContent = clock(); recolor(); }, 1000);
+$('#sbTime').textContent = clock();
+recolor(); renderDevs(); layoutPhone();
+setView(location.hash.slice(1) || 'hp', false);
+moveInd(true);
+}
+</script>
+</body>
+</html>
