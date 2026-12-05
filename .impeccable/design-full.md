@@ -1,0 +1,249 @@
+---
+name: Beres
+description: To-do list personal dengan tiga tema (Mekar, Tangguh, Kalem) yang menata ulang seluruh aplikasi, bukan sekadar mengganti aksen.
+colors:
+  mekar-bg: "#FFF4F3"
+  mekar-surface: "#FFFFFF"
+  mekar-ink: "#4A1F3D"
+  mekar-muted: "#86637A"
+  mekar-primary: "#E5527A"
+  mekar-strong: "#CC3762"
+  mekar-on-strong: "#FFFFFF"
+  mekar-accent: "#FFC2A1"
+  mekar-tertiary: "#CDB8F0"
+  mekar-line: "#F6DDE3"
+  mekar-late: "#CC3762"
+  tangguh-bg: "#0E1729"
+  tangguh-surface: "#17233B"
+  tangguh-ink: "#EAF0F8"
+  tangguh-muted: "#9AA9C2"
+  tangguh-primary: "#3C8CFF"
+  tangguh-strong: "#3C8CFF"
+  tangguh-on-strong: "#0E1729"
+  tangguh-accent: "#FF7A1A"
+  tangguh-tertiary: "#7FD1C7"
+  tangguh-line: "#26344F"
+  tangguh-late: "#FF7A1A"
+  kalem-bg: "#ECEFE8"
+  kalem-surface: "#F9F9F5"
+  kalem-ink: "#22302A"
+  kalem-muted: "#5C6B61"
+  kalem-primary: "#5E8066"
+  kalem-strong: "#567A5E"
+  kalem-on-strong: "#FFFFFF"
+  kalem-accent: "#E3A93E"
+  kalem-tertiary: "#C9B89A"
+  kalem-line: "#DAE0D4"
+  kalem-late: "#8A5F0E"
+typography:
+  display-mekar:
+    fontFamily: "Fraunces, serif"
+    fontSize: "2.3rem"
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: "-0.01em"
+    fontVariation: "'SOFT' 100, 'WONK' 1"
+  display-tangguh:
+    fontFamily: "Barlow Condensed, sans-serif"
+    fontSize: "2.75rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.01em"
+  display-kalem:
+    fontFamily: "Plus Jakarta Sans, sans-serif"
+    fontSize: "2.1rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Plus Jakarta Sans, sans-serif"
+    fontSize: "1.3rem"
+    fontWeight: 700
+    lineHeight: 1.25
+  title:
+    fontFamily: "Plus Jakarta Sans, sans-serif"
+    fontSize: "0.9rem"
+    fontWeight: 600
+    lineHeight: 1.3
+  body:
+    fontFamily: "Plus Jakarta Sans, sans-serif"
+    fontSize: "0.86rem"
+    fontWeight: 500
+    lineHeight: 1.5
+  label:
+    fontFamily: "Plus Jakarta Sans, sans-serif"
+    fontSize: "0.74rem"
+    fontWeight: 600
+    lineHeight: 1.4
+rounded:
+  mekar: "22px"
+  tangguh: "6px"
+  kalem: "14px"
+  check-mekar: "50%"
+  check-tangguh: "3px"
+  check-kalem: "8px"
+  pill: "999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "22px"
+components:
+  button-primary-mekar:
+    backgroundColor: "{colors.mekar-strong}"
+    textColor: "{colors.mekar-on-strong}"
+    rounded: "{rounded.pill}"
+    padding: "14px"
+  button-primary-tangguh:
+    backgroundColor: "{colors.tangguh-strong}"
+    textColor: "{colors.tangguh-on-strong}"
+    rounded: "{rounded.tangguh}"
+    padding: "14px"
+  button-primary-kalem:
+    backgroundColor: "{colors.kalem-strong}"
+    textColor: "{colors.kalem-on-strong}"
+    rounded: "{rounded.pill}"
+    padding: "14px"
+  card-mekar:
+    backgroundColor: "{colors.mekar-surface}"
+    rounded: "{rounded.mekar}"
+  card-tangguh:
+    backgroundColor: "{colors.tangguh-surface}"
+    rounded: "{rounded.tangguh}"
+  card-kalem:
+    backgroundColor: "{colors.kalem-surface}"
+    rounded: "{rounded.kalem}"
+  checkbox-mekar:
+    rounded: "{rounded.check-mekar}"
+    size: "24px"
+  checkbox-tangguh:
+    rounded: "{rounded.check-tangguh}"
+    size: "24px"
+  checkbox-kalem:
+    rounded: "{rounded.check-kalem}"
+    size: "24px"
+---
+
+# Design System: Beres
+
+## Overview
+
+**Creative North Star: "Satu Aplikasi, Tiga Watak"**
+
+Beres punya satu struktur UI dan tiga paket token. Mekar (lembut, jambu dan plum), Tangguh (gelap, navy malam dengan biru listrik dan oranye), dan Kalem (netral, embun dan sage). Tema bukan warna aksen yang ditukar: setiap tema membawa huruf display, sudut, bentuk kotak centang, gambar progres, dan selebrasinya sendiri. Tata letak, urutan, dan isi tetap sama di ketiganya.
+
+Kepadatannya rendah dan ramah jempol: kartu datar di atas latar bertonasi, garis 1px, ikon SVG bergaris. Isi selalu Plus Jakarta Sans; watak tema muncul di judul, bentuk, dan gerak. Token dicatat netral platform (1rem = 16 logical px/dp) agar bisa dipetakan langsung ke `ThemeExtension` Flutter.
+
+**Key Characteristics:**
+- Tiga paket token, satu UI; ganti tema mengganti semua token sekaligus.
+- Display per tema, isi selalu Plus Jakarta Sans.
+- Datar: kedalaman dari pergantian tona latar ke permukaan, bukan bayangan.
+- Tanda tangan progres dan selebrasi berbeda per tema.
+
+## Colors
+
+Setiap tema memakai peran yang sama: latar, permukaan, tinta, redup, utama, kuat, aksen, tersier, garis, terlambat.
+
+### Primary
+- **Jambu Mekar / Biru Listrik / Sage Kalem** (`*-primary`): kotak centang, kelopak/segmen/busur yang terisi, garis pilihan aktif, titik list Kerja.
+- **Jambu Tua / Biru Listrik / Sage Tua** (`*-strong`): isian tombol utama, chip/hari/segmen terpilih, tombol teks, wordmark. Selalu dipasangkan dengan `*-on-strong`.
+
+### Secondary
+- **Persik / Oranye Las / Kuning Matahari** (`*-accent`): inti bunga, matahari di busur, bar misi penuh, cincin fokus, titik list Rumah.
+
+### Tertiary
+- **Lilac / Toska / Pasir** (`*-tertiary`): titik list Keluarga dan swatch ketiga di pemilih tema.
+
+### Neutral
+- **Latar** (`*-bg`) layar; **Permukaan** (`*-surface`) kartu, tab bar, chip; **Tinta** (`*-ink`) teks utama; **Redup** (`*-muted`) meta, tanggal, label; **Garis** (`*-line`) border, pemisah, trek progres kosong.
+- **Terlambat** (`*-late`): teks tenggat lewat dan bendera prioritas. Mekar memakai jambu tua, Tangguh oranye, Kalem cokelat madu, tidak pernah merah peringatan.
+
+### Named Rules
+**The Strong-for-Text Rule.** Teks dan isian tombol memakai `*-strong`, bukan `*-primary`. Di Mekar dan Kalem, `*-primary` hanya untuk grafis (kontras 3.35 dan 3.8 di latar). Semua pasangan teks yang terkirim lolos 4.5:1.
+
+**The Gentle Late Rule.** Tenggat lewat memakai warna `*-late` dengan kalimat yang tidak menghakimi; tidak ada merah alarm.
+
+## Typography
+
+**Display Font:** Fraunces (Mekar, sumbu SOFT 100 dan WONK 1), Barlow Condensed (Tangguh), Plus Jakarta Sans (Kalem)
+**Body Font:** Plus Jakarta Sans (fallback system-ui, sans-serif), bobot 400 sampai 800
+
+**Character:** Display memberi watak: Fraunces bulat dan hangat, Barlow Condensed rapat dan tegas, Jakarta rapat dan tenang. Isi tetap satu suara.
+
+### Hierarchy
+- **Display** (per tema, lihat token): judul layar "Hari ini" / "Misi hari ini" dan wordmark. Judul onboarding 1.75rem (Tangguh 2.1rem), line-height 1.1.
+- **Count** (display tema, 700, 2.4rem, line-height 0.9): angka misi tuntas di Tangguh.
+- **Headline** (700, 1.3rem, 1.25): judul task di layar detail.
+- **Title** (600, 0.9rem, 1.3): judul task di daftar; 500 dan dicoret saat selesai.
+- **Body** (500, 0.86rem, 1.5): baris properti, langkah, catatan.
+- **Label** (600, 0.74rem sampai 0.82rem): meta task, tab, judul bagian, petunjuk.
+
+### Named Rules
+**The Display-Only Character Rule.** Font display tema hanya untuk judul layar, wordmark, judul onboarding, dan angka hitungan. Isi, tombol, dan label selalu Plus Jakarta Sans.
+
+**The Tabular Numbers Rule.** Jam, tanggal, dan angka stepper memakai angka tabular.
+
+## Layout
+
+Satu kolom di ponsel. Konten bergulir dengan padding 22px atas dan 16px sisi, jarak antarblok 14px, antartask 7px. Kartu berisi 11 sampai 14px. Struktur tetap: bar atas (kembali, judul, aksi teks), area gulir, kolom tambah cepat, lalu tab bar dengan garis atas 1px di permukaan. Target sentuh minimal 40px (tombol ikon), 34px di stepper.
+
+## Elevation & Depth
+
+Datar. Kedalaman datang dari tona: latar `*-bg`, kartu `*-surface`, dipisah garis 1px `*-line`. Tidak ada bayangan pada elemen aplikasi.
+
+### Named Rules
+**The Flat Card Rule.** Kartu, chip, dan baris tidak pernah berbayang; pisahkan dengan tona dan garis 1px.
+
+## Shapes
+
+Sudut adalah watak. Mekar 22px dan kotak centang bulat penuh; Tangguh 6px dan kotak centang 3px; Kalem 14px dan kotak centang 8px. Task di daftar memakai 0.7x sudut tema. Tombol utama, chip, segmen, dan kolom tambah berbentuk pil di Mekar dan Kalem, tapi mengikuti 6px di Tangguh. Pemilih hari bulat di Mekar, mengikuti sudut centang di yang lain. Ikon SVG 20px, garis 1.75, ujung membulat.
+
+### Named Rules
+**The No-Pill-in-Tangguh Rule.** Di Tangguh tidak ada bentuk pil; semua tombol, chip, dan segmen memakai sudut tema.
+
+## Components
+
+### Buttons
+- **Utama:** lebar penuh, padding 14px, `*-strong` dengan `*-on-strong`, 700, ikon opsional dengan jarak 8px.
+- **Teks:** 700, warna `*-strong` (Tangguh `*-primary`), padding 8px 10px.
+- **Ikon:** 40px, latar `*-line` saat hover.
+- **Fokus:** garis 3px `*-accent`, offset 2px, di semua elemen interaktif.
+
+### Chips / Segmen
+- **Gaya:** permukaan, garis 1px, 600 0.8rem. Terpilih: `*-strong` dengan `*-on-strong`. Segmen berada dalam wadah ber-padding 3px.
+
+### Cards / Containers
+- **Sudut:** `{rounded.<tema>}`; **Latar:** `*-surface`; **Border:** 1px `*-line`; tanpa bayangan.
+
+### Kotak Centang
+24px (20px untuk subtask), garis 2px `*-primary`, sudut per tema. Saat dicentang terisi `*-primary` dengan centang `*-on-strong`; ditekan menyusut ke 0.9 dalam 150ms. Opsi radio memakai lingkaran 20px.
+
+### Navigation
+Tab bar di permukaan, label 0.76rem 600. Tab aktif berwarna tinta dengan penanda per tema: Mekar pil `*-line`, Tangguh garis bawah 3px `*-primary`, Kalem titik 5px `*-primary` di bawah.
+
+### Tanda Tangan Progres
+- **Mekar, bunga:** satu kelopak per task di sekitar inti `*-accent`; kelopak selesai `*-primary`, sisanya `*-line`.
+- **Tangguh, bar misi:** angka hitungan besar plus bar bersegmen (segmen 10px, jarak 4px). Saat semua tuntas, seluruh bar berubah `*-accent`.
+- **Kalem, busur matahari:** busur setengah lingkaran 3px; terisi `*-primary` sesuai proporsi, matahari `*-accent` bergerak di ujungnya.
+
+### Selebrasi
+Dipicu saat task dicentang; versi besar saat semua beres. Dimatikan penuh bila "kurangi gerakan" aktif.
+- **Mekar:** bintang glitter berkelip (jambu, persik, lilac, kuning, putih); semua beres menambah hujan glitter.
+- **Tangguh:** percikan las oranye ke kuning pucat yang jatuh cepat, plus cincin kejut biru yang melebar.
+- **Kalem:** daun sage dan kuning madu melayang pelan; semua beres menambah daun turun dari atas.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** ganti seluruh paket token saat tema berganti (transisi latar 500ms).
+- **Do** pakai `*-strong` untuk teks dan isian tombol; `*-primary` untuk grafis dan centang.
+- **Do** beri setiap tema tanda tangan progres dan selebrasinya sendiri.
+- **Do** hormati "kurangi gerakan": tanpa transisi, tanpa partikel.
+
+### Don't:
+- **Don't** membuat satu tampilan default yang hanya diganti warna aksennya.
+- **Don't** memakai font display tema untuk isi, tombol, atau label.
+- **Don't** memakai bentuk pil di Tangguh.
+- **Don't** memakai merah alarm atau kalimat menghakimi untuk task yang lewat tenggat.
+- **Don't** menambah bayangan pada kartu atau elemen aplikasi.

@@ -1,0 +1,725 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T15:09:45+00:00",
+  "title": "Design System: Beres",
+  "extensions": {
+    "colorMeta": {
+      "mekar-bg": {
+        "role": "neutral",
+        "displayName": "Embun Jambu (Mekar)",
+        "canonical": "#FFF4F3",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#292625",
+          "#494343",
+          "#6C6463",
+          "#8F8786",
+          "#B2ACAC",
+          "#D3D0D0",
+          "#EFEEEE"
+        ]
+      },
+      "mekar-surface": {
+        "role": "neutral",
+        "displayName": "Putih Kelopak (Mekar)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "mekar-ink": {
+        "role": "neutral",
+        "displayName": "Plum Tua (Mekar)",
+        "canonical": "#4A1F3D",
+        "tonalRamp": [
+          "#0F090D",
+          "#30212B",
+          "#573B4D",
+          "#825673",
+          "#A47A95",
+          "#C1A4B6",
+          "#DDCBD6",
+          "#F4ECF1"
+        ]
+      },
+      "mekar-muted": {
+        "role": "neutral",
+        "displayName": "Mauve Redup (Mekar)",
+        "canonical": "#86637A",
+        "tonalRamp": [
+          "#0E0A0C",
+          "#2E232A",
+          "#523E4B",
+          "#7A5B6F",
+          "#9D7F92",
+          "#BCA7B4",
+          "#D9CDD5",
+          "#F2ECF0"
+        ]
+      },
+      "mekar-primary": {
+        "role": "primary",
+        "displayName": "Jambu Mekar (Mekar)",
+        "canonical": "#E5527A",
+        "tonalRamp": [
+          "#150609",
+          "#411520",
+          "#75233A",
+          "#AF2E55",
+          "#D15D79",
+          "#E493A3",
+          "#F4C2CA",
+          "#FFE8EB"
+        ]
+      },
+      "mekar-strong": {
+        "role": "primary",
+        "displayName": "Jambu Tua (Mekar)",
+        "canonical": "#CC3762",
+        "tonalRamp": [
+          "#150609",
+          "#411520",
+          "#762238",
+          "#B02C53",
+          "#D35C77",
+          "#E593A1",
+          "#F4C2C9",
+          "#FFE7EB"
+        ]
+      },
+      "mekar-on-strong": {
+        "role": "neutral",
+        "displayName": "Putih (Mekar)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "mekar-accent": {
+        "role": "secondary",
+        "displayName": "Persik (Mekar)",
+        "canonical": "#FFC2A1",
+        "tonalRamp": [
+          "#0F0A07",
+          "#332219",
+          "#5C3D2B",
+          "#89593E",
+          "#AB7D65",
+          "#C6A695",
+          "#E0CCC2",
+          "#F6ECE7"
+        ]
+      },
+      "mekar-tertiary": {
+        "role": "tertiary",
+        "displayName": "Lilac (Mekar)",
+        "canonical": "#CDB8F0",
+        "tonalRamp": [
+          "#0C0A0F",
+          "#292333",
+          "#4A3F5C",
+          "#6E5C89",
+          "#9080AB",
+          "#B3A8C6",
+          "#D4CDDF",
+          "#F0EDF5"
+        ]
+      },
+      "mekar-line": {
+        "role": "neutral",
+        "displayName": "Garis Jambu (Mekar)",
+        "canonical": "#F6DDE3",
+        "tonalRamp": [
+          "#0D0A0B",
+          "#2B2426",
+          "#4E4144",
+          "#736065",
+          "#968488",
+          "#B7AAAD",
+          "#D6CFD0",
+          "#F1EDEE"
+        ]
+      },
+      "mekar-late": {
+        "role": "neutral",
+        "displayName": "Jambu Tua (terlambat) (Mekar)",
+        "canonical": "#CC3762",
+        "tonalRamp": [
+          "#150609",
+          "#411520",
+          "#762238",
+          "#B02C53",
+          "#D35C77",
+          "#E593A1",
+          "#F4C2C9",
+          "#FFE7EB"
+        ]
+      },
+      "tangguh-bg": {
+        "role": "neutral",
+        "displayName": "Navy Malam (Tangguh)",
+        "canonical": "#0E1729",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#23272E",
+          "#3E4552",
+          "#5C667B",
+          "#7F899D",
+          "#A7AEBC",
+          "#CDD1D9",
+          "#ECEEF2"
+        ]
+      },
+      "tangguh-surface": {
+        "role": "neutral",
+        "displayName": "Navy Baja (Tangguh)",
+        "canonical": "#17233B",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#222730",
+          "#3C4556",
+          "#596680",
+          "#7D8AA2",
+          "#A5AEBF",
+          "#CCD1DB",
+          "#ECEEF3"
+        ]
+      },
+      "tangguh-ink": {
+        "role": "neutral",
+        "displayName": "Putih Es (Tangguh)",
+        "canonical": "#EAF0F8",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252729",
+          "#424549",
+          "#62666D",
+          "#858A8F",
+          "#ABAEB2",
+          "#CFD1D3",
+          "#EEEEF0"
+        ]
+      },
+      "tangguh-muted": {
+        "role": "neutral",
+        "displayName": "Abu Baja (Tangguh)",
+        "canonical": "#9AA9C2",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22272E",
+          "#3D4553",
+          "#5A677B",
+          "#7E8A9D",
+          "#A6AEBC",
+          "#CCD1D9",
+          "#ECEFF2"
+        ]
+      },
+      "tangguh-primary": {
+        "role": "primary",
+        "displayName": "Biru Listrik (Tangguh)",
+        "canonical": "#3C8CFF",
+        "tonalRamp": [
+          "#050B17",
+          "#0E2648",
+          "#164383",
+          "#1862C5",
+          "#4A88E4",
+          "#85B0EE",
+          "#BAD3F8",
+          "#E3F0FF"
+        ]
+      },
+      "tangguh-strong": {
+        "role": "primary",
+        "displayName": "Biru Listrik (Tangguh)",
+        "canonical": "#3C8CFF",
+        "tonalRamp": [
+          "#050B17",
+          "#0E2648",
+          "#164383",
+          "#1862C5",
+          "#4A88E4",
+          "#85B0EE",
+          "#BAD3F8",
+          "#E3F0FF"
+        ]
+      },
+      "tangguh-on-strong": {
+        "role": "neutral",
+        "displayName": "Navy Malam (Tangguh)",
+        "canonical": "#0E1729",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#23272E",
+          "#3E4552",
+          "#5C667B",
+          "#7F899D",
+          "#A7AEBC",
+          "#CDD1D9",
+          "#ECEEF2"
+        ]
+      },
+      "tangguh-accent": {
+        "role": "secondary",
+        "displayName": "Oranye Las (Tangguh)",
+        "canonical": "#FF7A1A",
+        "tonalRamp": [
+          "#140803",
+          "#401A02",
+          "#742B00",
+          "#AE3C00",
+          "#D06825",
+          "#E29B74",
+          "#F2C6B0",
+          "#FFEADF"
+        ]
+      },
+      "tangguh-tertiary": {
+        "role": "tertiary",
+        "displayName": "Toska (Tangguh)",
+        "canonical": "#7FD1C7",
+        "tonalRamp": [
+          "#060D0C",
+          "#132B29",
+          "#1F4E49",
+          "#29746C",
+          "#57968F",
+          "#8FB8B2",
+          "#BFD7D3",
+          "#E6F1EF"
+        ]
+      },
+      "tangguh-line": {
+        "role": "neutral",
+        "displayName": "Garis Baja (Tangguh)",
+        "canonical": "#26344F",
+        "tonalRamp": [
+          "#090B0E",
+          "#212730",
+          "#3C4557",
+          "#586682",
+          "#7C8AA3",
+          "#A5AEC0",
+          "#CBD1DC",
+          "#ECEFF4"
+        ]
+      },
+      "tangguh-late": {
+        "role": "neutral",
+        "displayName": "Oranye Las (terlambat) (Tangguh)",
+        "canonical": "#FF7A1A",
+        "tonalRamp": [
+          "#140803",
+          "#401A02",
+          "#742B00",
+          "#AE3C00",
+          "#D06825",
+          "#E29B74",
+          "#F2C6B0",
+          "#FFEADF"
+        ]
+      },
+      "kalem-bg": {
+        "role": "neutral",
+        "displayName": "Embun Pagi (Kalem)",
+        "canonical": "#ECEFE8",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262725",
+          "#444642",
+          "#656762",
+          "#888A85",
+          "#ADAEAB",
+          "#D0D1CF",
+          "#EEEEED"
+        ]
+      },
+      "kalem-surface": {
+        "role": "neutral",
+        "displayName": "Kertas Embun (Kalem)",
+        "canonical": "#F9F9F5",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262625",
+          "#454543",
+          "#666663",
+          "#898986",
+          "#AEAEAC",
+          "#D1D1D0",
+          "#EEEEEE"
+        ]
+      },
+      "kalem-ink": {
+        "role": "neutral",
+        "displayName": "Hijau Arang (Kalem)",
+        "canonical": "#22302A",
+        "tonalRamp": [
+          "#0A0C0B",
+          "#232826",
+          "#3E4743",
+          "#5C6A64",
+          "#808D87",
+          "#A7B0AC",
+          "#CDD2D0",
+          "#ECEFEE"
+        ]
+      },
+      "kalem-muted": {
+        "role": "neutral",
+        "displayName": "Sage Redup (Kalem)",
+        "canonical": "#5C6B61",
+        "tonalRamp": [
+          "#0A0C0B",
+          "#232825",
+          "#3F4842",
+          "#5C6A61",
+          "#808D84",
+          "#A8B0AA",
+          "#CDD2CF",
+          "#EDEFED"
+        ]
+      },
+      "kalem-primary": {
+        "role": "primary",
+        "displayName": "Sage (Kalem)",
+        "canonical": "#5E8066",
+        "tonalRamp": [
+          "#090C09",
+          "#1F2921",
+          "#374B3C",
+          "#516F58",
+          "#76917C",
+          "#A1B4A5",
+          "#C9D4CB",
+          "#EBF0EC"
+        ]
+      },
+      "kalem-strong": {
+        "role": "primary",
+        "displayName": "Sage Tua (Kalem)",
+        "canonical": "#567A5E",
+        "tonalRamp": [
+          "#090C09",
+          "#1F2A21",
+          "#364B3B",
+          "#4F6F56",
+          "#74927A",
+          "#A0B4A4",
+          "#C9D5CB",
+          "#EAF0EB"
+        ]
+      },
+      "kalem-on-strong": {
+        "role": "neutral",
+        "displayName": "Putih (Kalem)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "kalem-accent": {
+        "role": "secondary",
+        "displayName": "Kuning Matahari (Kalem)",
+        "canonical": "#E3A93E",
+        "tonalRamp": [
+          "#100A03",
+          "#342304",
+          "#5D3E00",
+          "#8B5B00",
+          "#AD802E",
+          "#C8A978",
+          "#E0CEB2",
+          "#F6EDE0"
+        ]
+      },
+      "kalem-tertiary": {
+        "role": "tertiary",
+        "displayName": "Pasir (Kalem)",
+        "canonical": "#C9B89A",
+        "tonalRamp": [
+          "#0D0B08",
+          "#2B261D",
+          "#4D4434",
+          "#72644B",
+          "#948770",
+          "#B6AD9D",
+          "#D6D0C7",
+          "#F1EEEA"
+        ]
+      },
+      "kalem-line": {
+        "role": "neutral",
+        "displayName": "Garis Embun (Kalem)",
+        "canonical": "#DAE0D4",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#252724",
+          "#434640",
+          "#63685E",
+          "#868B82",
+          "#ACAFA9",
+          "#D0D2CE",
+          "#EEEFED"
+        ]
+      },
+      "kalem-late": {
+        "role": "neutral",
+        "displayName": "Cokelat Madu (terlambat) (Kalem)",
+        "canonical": "#8A5F0E",
+        "tonalRamp": [
+          "#0F0A05",
+          "#31240F",
+          "#594018",
+          "#845E1C",
+          "#A6824C",
+          "#C3AA86",
+          "#DDCFBA",
+          "#F4EDE4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-mekar": {
+        "displayName": "Display Mekar",
+        "purpose": "Judul layar, wordmark, judul onboarding di Mekar."
+      },
+      "display-tangguh": {
+        "displayName": "Display Tangguh",
+        "purpose": "Judul layar, wordmark, angka misi di Tangguh."
+      },
+      "display-kalem": {
+        "displayName": "Display Kalem",
+        "purpose": "Judul layar dan wordmark di Kalem."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Judul task di layar detail."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Judul task di daftar."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Properti, langkah, catatan."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Meta task, tab, petunjuk."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "theme-change",
+        "value": "500ms",
+        "purpose": "Transisi latar dan warna kelopak saat tema berganti."
+      },
+      {
+        "name": "check-fill",
+        "value": "200ms",
+        "purpose": "Isian kotak centang dan munculnya centang."
+      },
+      {
+        "name": "check-press",
+        "value": "150ms, scale 0.9",
+        "purpose": "Tekan kotak centang."
+      },
+      {
+        "name": "segment-fill",
+        "value": "300ms",
+        "purpose": "Segmen bar misi terisi."
+      },
+      {
+        "name": "celebrate-mekar",
+        "value": "bintang glitter berkelip, 70-130 frame; semua beres: hujan glitter 140-200 frame",
+        "purpose": "Selebrasi Mekar."
+      },
+      {
+        "name": "celebrate-tangguh",
+        "value": "percikan las gravitasi tinggi, 24-54 frame; cincin kejut biru 22 frame (radius 38, semua beres 70)",
+        "purpose": "Selebrasi Tangguh."
+      },
+      {
+        "name": "celebrate-kalem",
+        "value": "daun melayang, 90-150 frame; semua beres: daun turun dari atas",
+        "purpose": "Selebrasi Kalem."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "Kurangi gerakan mematikan semua transisi dan partikel."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Tombol Utama (Mekar)",
+      "kind": "button",
+      "refersTo": "button-primary-mekar",
+      "description": "Aksi utama layar; lebar penuh.",
+      "html": "<div class=\"ds-mekar\"><button class=\"ds-btn-mekar\">Mulai pakai Beres</button></div>",
+      "css": ".ds-mekar{--bg:#FFF4F3;--s:#FFFFFF;--ink:#4A1F3D;--m:#86637A;--p:#E5527A;--st:#CC3762;--on:#FFFFFF;--a:#FFC2A1;--l:#F6DDE3;--r:22px;--cr:50%;--pill:999px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;} .ds-btn-mekar{width:100%;padding:14px;border:0;border-radius:var(--pill);background:var(--st);color:var(--on);font:700 16px/1.5 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:filter .2s} .ds-btn-mekar:hover{filter:brightness(1.08)} .ds-btn-mekar:focus-visible{outline:3px solid var(--a);outline-offset:2px}"
+    },
+    {
+      "name": "Kartu Task (Mekar)",
+      "kind": "card",
+      "refersTo": "card-mekar",
+      "description": "Baris task dengan kotak centang bentuk tema dan meta list.",
+      "html": "<div class=\"ds-mekar\"><div class=\"ds-task-mekar\"><button class=\"ds-chk-mekar\" role=\"checkbox\" aria-checked=\"true\" aria-label=\"Bayar listrik\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M3 7.5l2.6 2.6L11 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><div><div class=\"ds-tt-mekar\">Kirim laporan bulanan</div><div class=\"ds-meta-mekar\">Kerja &middot; 10.00</div></div></div></div>",
+      "css": ".ds-mekar{--bg:#FFF4F3;--s:#FFFFFF;--ink:#4A1F3D;--m:#86637A;--p:#E5527A;--st:#CC3762;--on:#FFFFFF;--a:#FFC2A1;--l:#F6DDE3;--r:22px;--cr:50%;--pill:999px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)} .ds-task-mekar{display:flex;gap:11px;align-items:flex-start;padding:10px 11px;background:var(--s);border:1px solid var(--l);border-radius:calc(var(--r)*.7)} .ds-chk-mekar{flex:none;width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--p);border-radius:var(--cr);background:var(--p);color:var(--on);padding:0;cursor:pointer;transition:transform .15s} .ds-chk-mekar:active{transform:scale(.9)} .ds-chk-mekar:focus-visible{outline:3px solid var(--a);outline-offset:2px} .ds-tt-mekar{font-size:.9rem;font-weight:600;line-height:1.3} .ds-meta-mekar{font-size:.74rem;color:var(--m);margin-top:3px}"
+    },
+    {
+      "name": "Chip Pengingat (Mekar)",
+      "kind": "chip",
+      "description": "Chip pilihan; terpilih memakai warna kuat.",
+      "html": "<div class=\"ds-mekar\"><button class=\"ds-chip-mekar\" aria-pressed=\"true\">30 menit sebelum</button> <button class=\"ds-chip-mekar\" aria-pressed=\"false\">1 jam sebelum</button></div>",
+      "css": ".ds-mekar{--bg:#FFF4F3;--s:#FFFFFF;--ink:#4A1F3D;--m:#86637A;--p:#E5527A;--st:#CC3762;--on:#FFFFFF;--a:#FFC2A1;--l:#F6DDE3;--r:22px;--cr:50%;--pill:999px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)} .ds-chip-mekar{padding:7px 12px;border-radius:var(--pill);font:600 .8rem 'Plus Jakarta Sans',sans-serif;background:var(--s);color:var(--ink);border:1px solid var(--l);cursor:pointer} .ds-chip-mekar[aria-pressed=true]{background:var(--st);color:var(--on);border-color:var(--st)} .ds-chip-mekar:hover{border-color:var(--p)} .ds-chip-mekar:focus-visible{outline:3px solid var(--a);outline-offset:2px}"
+    },
+    {
+      "name": "Tombol Utama (Tangguh)",
+      "kind": "button",
+      "refersTo": "button-primary-tangguh",
+      "description": "Aksi utama layar; lebar penuh.",
+      "html": "<div class=\"ds-tangguh\"><button class=\"ds-btn-tangguh\">Mulai pakai Beres</button></div>",
+      "css": ".ds-tangguh{--bg:#0E1729;--s:#17233B;--ink:#EAF0F8;--m:#9AA9C2;--p:#3C8CFF;--st:#3C8CFF;--on:#0E1729;--a:#FF7A1A;--l:#26344F;--r:6px;--cr:3px;--pill:6px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;} .ds-btn-tangguh{width:100%;padding:14px;border:0;border-radius:var(--pill);background:var(--st);color:var(--on);font:700 16px/1.5 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:filter .2s} .ds-btn-tangguh:hover{filter:brightness(1.08)} .ds-btn-tangguh:focus-visible{outline:3px solid var(--a);outline-offset:2px}"
+    },
+    {
+      "name": "Kartu Task (Tangguh)",
+      "kind": "card",
+      "refersTo": "card-tangguh",
+      "description": "Baris task dengan kotak centang bentuk tema dan meta list.",
+      "html": "<div class=\"ds-tangguh\"><div class=\"ds-task-tangguh\"><button class=\"ds-chk-tangguh\" role=\"checkbox\" aria-checked=\"true\" aria-label=\"Bayar listrik\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M3 7.5l2.6 2.6L11 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><div><div class=\"ds-tt-tangguh\">Kirim laporan bulanan</div><div class=\"ds-meta-tangguh\">Kerja &middot; 10.00</div></div></div></div>",
+      "css": ".ds-tangguh{--bg:#0E1729;--s:#17233B;--ink:#EAF0F8;--m:#9AA9C2;--p:#3C8CFF;--st:#3C8CFF;--on:#0E1729;--a:#FF7A1A;--l:#26344F;--r:6px;--cr:3px;--pill:6px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)} .ds-task-tangguh{display:flex;gap:11px;align-items:flex-start;padding:10px 11px;background:var(--s);border:1px solid var(--l);border-radius:calc(var(--r)*.7)} .ds-chk-tangguh{flex:none;width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--p);border-radius:var(--cr);background:var(--p);color:var(--on);padding:0;cursor:pointer;transition:transform .15s} .ds-chk-tangguh:active{transform:scale(.9)} .ds-chk-tangguh:focus-visible{outline:3px solid var(--a);outline-offset:2px} .ds-tt-tangguh{font-size:.9rem;font-weight:600;line-height:1.3} .ds-meta-tangguh{font-size:.74rem;color:var(--m);margin-top:3px}"
+    },
+    {
+      "name": "Chip Pengingat (Tangguh)",
+      "kind": "chip",
+      "description": "Chip pilihan; terpilih memakai warna kuat.",
+      "html": "<div class=\"ds-tangguh\"><button class=\"ds-chip-tangguh\" aria-pressed=\"true\">30 menit sebelum</button> <button class=\"ds-chip-tangguh\" aria-pressed=\"false\">1 jam sebelum</button></div>",
+      "css": ".ds-tangguh{--bg:#0E1729;--s:#17233B;--ink:#EAF0F8;--m:#9AA9C2;--p:#3C8CFF;--st:#3C8CFF;--on:#0E1729;--a:#FF7A1A;--l:#26344F;--r:6px;--cr:3px;--pill:6px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)} .ds-chip-tangguh{padding:7px 12px;border-radius:var(--pill);font:600 .8rem 'Plus Jakarta Sans',sans-serif;background:var(--s);color:var(--ink);border:1px solid var(--l);cursor:pointer} .ds-chip-tangguh[aria-pressed=true]{background:var(--st);color:var(--on);border-color:var(--st)} .ds-chip-tangguh:hover{border-color:var(--p)} .ds-chip-tangguh:focus-visible{outline:3px solid var(--a);outline-offset:2px}"
+    },
+    {
+      "name": "Tombol Utama (Kalem)",
+      "kind": "button",
+      "refersTo": "button-primary-kalem",
+      "description": "Aksi utama layar; lebar penuh.",
+      "html": "<div class=\"ds-kalem\"><button class=\"ds-btn-kalem\">Mulai pakai Beres</button></div>",
+      "css": ".ds-kalem{--bg:#ECEFE8;--s:#F9F9F5;--ink:#22302A;--m:#5C6B61;--p:#5E8066;--st:#567A5E;--on:#FFFFFF;--a:#E3A93E;--l:#DAE0D4;--r:14px;--cr:8px;--pill:999px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;} .ds-btn-kalem{width:100%;padding:14px;border:0;border-radius:var(--pill);background:var(--st);color:var(--on);font:700 16px/1.5 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:filter .2s} .ds-btn-kalem:hover{filter:brightness(1.08)} .ds-btn-kalem:focus-visible{outline:3px solid var(--a);outline-offset:2px}"
+    },
+    {
+      "name": "Kartu Task (Kalem)",
+      "kind": "card",
+      "refersTo": "card-kalem",
+      "description": "Baris task dengan kotak centang bentuk tema dan meta list.",
+      "html": "<div class=\"ds-kalem\"><div class=\"ds-task-kalem\"><button class=\"ds-chk-kalem\" role=\"checkbox\" aria-checked=\"true\" aria-label=\"Bayar listrik\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M3 7.5l2.6 2.6L11 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><div><div class=\"ds-tt-kalem\">Kirim laporan bulanan</div><div class=\"ds-meta-kalem\">Kerja &middot; 10.00</div></div></div></div>",
+      "css": ".ds-kalem{--bg:#ECEFE8;--s:#F9F9F5;--ink:#22302A;--m:#5C6B61;--p:#5E8066;--st:#567A5E;--on:#FFFFFF;--a:#E3A93E;--l:#DAE0D4;--r:14px;--cr:8px;--pill:999px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)} .ds-task-kalem{display:flex;gap:11px;align-items:flex-start;padding:10px 11px;background:var(--s);border:1px solid var(--l);border-radius:calc(var(--r)*.7)} .ds-chk-kalem{flex:none;width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--p);border-radius:var(--cr);background:var(--p);color:var(--on);padding:0;cursor:pointer;transition:transform .15s} .ds-chk-kalem:active{transform:scale(.9)} .ds-chk-kalem:focus-visible{outline:3px solid var(--a);outline-offset:2px} .ds-tt-kalem{font-size:.9rem;font-weight:600;line-height:1.3} .ds-meta-kalem{font-size:.74rem;color:var(--m);margin-top:3px}"
+    },
+    {
+      "name": "Chip Pengingat (Kalem)",
+      "kind": "chip",
+      "description": "Chip pilihan; terpilih memakai warna kuat.",
+      "html": "<div class=\"ds-kalem\"><button class=\"ds-chip-kalem\" aria-pressed=\"true\">30 menit sebelum</button> <button class=\"ds-chip-kalem\" aria-pressed=\"false\">1 jam sebelum</button></div>",
+      "css": ".ds-kalem{--bg:#ECEFE8;--s:#F9F9F5;--ink:#22302A;--m:#5C6B61;--p:#5E8066;--st:#567A5E;--on:#FFFFFF;--a:#E3A93E;--l:#DAE0D4;--r:14px;--cr:8px;--pill:999px;background:var(--bg);padding:16px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink)} .ds-chip-kalem{padding:7px 12px;border-radius:var(--pill);font:600 .8rem 'Plus Jakarta Sans',sans-serif;background:var(--s);color:var(--ink);border:1px solid var(--l);cursor:pointer} .ds-chip-kalem[aria-pressed=true]{background:var(--st);color:var(--on);border-color:var(--st)} .ds-chip-kalem:hover{border-color:var(--p)} .ds-chip-kalem:focus-visible{outline:3px solid var(--a);outline-offset:2px}"
+    },
+    {
+      "name": "Progres Bunga (Mekar)",
+      "kind": "custom",
+      "description": "Satu kelopak per task; selesai jambu, sisa garis.",
+      "html": "<div class=\"ds-sig-m\"><svg width=\"60\" height=\"60\" viewBox=\"0 0 60 60\" aria-hidden=\"true\"><ellipse cx=\"30\" cy=\"16\" rx=\"7.5\" ry=\"13\" transform=\"rotate(0 30 30)\" fill=\"#E5527A\"/><ellipse cx=\"30\" cy=\"16\" rx=\"7.5\" ry=\"13\" transform=\"rotate(72 30 30)\" fill=\"#E5527A\"/><ellipse cx=\"30\" cy=\"16\" rx=\"7.5\" ry=\"13\" transform=\"rotate(144 30 30)\" fill=\"#E5527A\"/><ellipse cx=\"30\" cy=\"16\" rx=\"7.5\" ry=\"13\" transform=\"rotate(216 30 30)\" fill=\"#F6DDE3\"/><ellipse cx=\"30\" cy=\"16\" rx=\"7.5\" ry=\"13\" transform=\"rotate(288 30 30)\" fill=\"#F6DDE3\"/><circle cx=\"30\" cy=\"30\" r=\"6.5\" fill=\"#FFC2A1\"/></svg><p>3 dari 5 beres. Pelan-pelan, yang penting jalan.</p></div>",
+      "css": ".ds-sig-m{display:flex;gap:12px;align-items:center;padding:12px 14px;background:#fff;border:1px solid #F6DDE3;border-radius:22px;color:#4A1F3D;font:600 .85rem/1.4 'Plus Jakarta Sans',sans-serif}"
+    },
+    {
+      "name": "Bar Misi (Tangguh)",
+      "kind": "custom",
+      "description": "Angka hitungan display plus bar bersegmen.",
+      "html": "<div class=\"ds-sig-t\"><div class=\"ds-row-t\"><span class=\"ds-cnt-t\">3</span><p>dari 5 misi tuntas</p></div><div class=\"ds-seg-t\"><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i></div></div>",
+      "css": ".ds-sig-t{padding:12px 14px;background:#17233B;border:1px solid #26344F;border-radius:6px;color:#EAF0F8;font:600 .85rem/1.4 'Plus Jakarta Sans',sans-serif} .ds-row-t{display:flex;align-items:baseline;gap:10px} .ds-cnt-t{font:700 2.4rem/.9 'Barlow Condensed',sans-serif} .ds-seg-t{display:flex;gap:4px;margin-top:8px} .ds-seg-t i{flex:1;height:10px;background:#26344F;border-radius:2px;transition:background .3s} .ds-seg-t i.on{background:#3C8CFF}"
+    },
+    {
+      "name": "Busur Matahari (Kalem)",
+      "kind": "custom",
+      "description": "Busur terisi sesuai proporsi, matahari di ujungnya.",
+      "html": "<div class=\"ds-sig-k\"><svg width=\"60\" height=\"38\" viewBox=\"0 0 60 38\" aria-hidden=\"true\"><path d=\"M6 32A24 24 0 0 1 54 32\" fill=\"none\" stroke=\"#DAE0D4\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M6 32A24 24 0 0 1 54 32\" fill=\"none\" stroke=\"#5E8066\" stroke-width=\"3\" stroke-linecap=\"round\" pathLength=\"1\" stroke-dasharray=\"0.6 1\"/><circle cx=\"37.4\" cy=\"9.2\" r=\"5.5\" fill=\"#E3A93E\"/></svg><p>3 dari 5 selesai. Hari masih panjang.</p></div>",
+      "css": ".ds-sig-k{display:flex;gap:12px;align-items:center;padding:12px 14px;background:#F9F9F5;border:1px solid #DAE0D4;border-radius:14px;color:#22302A;font:600 .85rem/1.4 'Plus Jakarta Sans',sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Satu Aplikasi, Tiga Watak",
+    "overview": "Beres punya satu struktur UI dan tiga paket token. Mekar (lembut, jambu dan plum), Tangguh (gelap, navy malam dengan biru listrik dan oranye), dan Kalem (netral, embun dan sage). Tema bukan warna aksen yang ditukar: setiap tema membawa huruf display, sudut, bentuk kotak centang, gambar progres, dan selebrasinya sendiri. Tata letak, urutan, dan isi tetap sama di ketiganya.\n\nKepadatannya rendah dan ramah jempol: kartu datar di atas latar bertonasi, garis 1px, ikon SVG bergaris. Isi selalu Plus Jakarta Sans; watak tema muncul di judul, bentuk, dan gerak. Token dicatat netral platform (1rem = 16 logical px/dp) agar bisa dipetakan langsung ke `ThemeExtension` Flutter.",
+    "keyCharacteristics": [
+      "Tiga paket token, satu UI; ganti tema mengganti semua token sekaligus.",
+      "Display per tema, isi selalu Plus Jakarta Sans.",
+      "Datar: kedalaman dari pergantian tona latar ke permukaan, bukan bayangan.",
+      "Tanda tangan progres dan selebrasi berbeda per tema."
+    ],
+    "rules": [
+      {
+        "name": "The Strong-for-Text Rule",
+        "body": "Teks dan isian tombol memakai `*-strong`, bukan `*-primary`. Di Mekar dan Kalem, `*-primary` hanya untuk grafis (kontras 3.35 dan 3.8 di latar). Semua pasangan teks yang terkirim lolos 4.5:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gentle Late Rule",
+        "body": "Tenggat lewat memakai warna `*-late` dengan kalimat yang tidak menghakimi; tidak ada merah alarm.",
+        "section": "colors"
+      },
+      {
+        "name": "The Display-Only Character Rule",
+        "body": "Font display tema hanya untuk judul layar, wordmark, judul onboarding, dan angka hitungan. Isi, tombol, dan label selalu Plus Jakarta Sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numbers Rule",
+        "body": "Jam, tanggal, dan angka stepper memakai angka tabular.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Card Rule",
+        "body": "Kartu, chip, dan baris tidak pernah berbayang; pisahkan dengan tona dan garis 1px.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No-Pill-in-Tangguh Rule",
+        "body": "Di Tangguh tidak ada bentuk pil; semua tombol, chip, dan segmen memakai sudut tema.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do ganti seluruh paket token saat tema berganti (transisi latar 500ms).",
+      "Do pakai `*-strong` untuk teks dan isian tombol; `*-primary` untuk grafis dan centang.",
+      "Do beri setiap tema tanda tangan progres dan selebrasinya sendiri.",
+      "Do hormati \"kurangi gerakan\": tanpa transisi, tanpa partikel."
+    ],
+    "donts": [
+      "Don't membuat satu tampilan default yang hanya diganti warna aksennya.",
+      "Don't memakai font display tema untuk isi, tombol, atau label.",
+      "Don't memakai bentuk pil di Tangguh.",
+      "Don't memakai merah alarm atau kalimat menghakimi untuk task yang lewat tenggat.",
+      "Don't menambah bayangan pada kartu atau elemen aplikasi."
+    ]
+  }
+}
