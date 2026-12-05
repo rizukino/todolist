@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -167,7 +168,7 @@ ThemeData buildTheme(BeresThemeId id) {
       onSurface: k.ink,
     ),
     scaffoldBackgroundColor: k.bg,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: kIsWeb ? InkRipple.splashFactory : InkSparkle.splashFactory, // shader sparkle tidak ikut di versi web
   );
   final text = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(bodyColor: k.ink, displayColor: k.ink);
   return base.copyWith(

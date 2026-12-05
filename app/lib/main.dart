@@ -19,7 +19,8 @@ Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = false; // font dibundel, aplikasi tetap rapi saat offline
   final prefs = SharedPreferencesAsync();
 
-  TaskRepository repo = LocalRepository(prefs);
+  // Kalau penyimpanan browser tidak tersedia (misal dalam frame tertutup), tetap jalan di memori.
+  TaskRepository repo = FallbackRepository(LocalRepository(prefs), InMemoryRepository());
   if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
     try {
       await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseAnonKey);
@@ -32,11 +33,12 @@ Future<void> main() async {
     }
   }
 
-  final store = BeresStore(repo, persist: (k, v) => prefs.setString(k, v));
-  final theme = await prefs.getString('theme');
+  final store = BeresStore(repo, persist: (k, v) => prefs.setString(k, v).catchError((_) {}));
+  Future<String?> read(String k) => prefs.getString(k).catchError((_) => null);
+  final theme = await read('theme');
   store
     ..theme = BeresThemeId.values.asNameMap()[theme] ?? BeresThemeId.mekar
-    ..onboarded = await prefs.getString('onboarded') == 'true';
+    ..onboarded = await read('onboarded') == 'true';
   runApp(BeresApp(store: store));
   await store.load();
 }
