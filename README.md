@@ -25,7 +25,7 @@ flutter run            # pilih perangkat: Chrome, emulator Android, atau simulat
 flutter test           # 17 tes logika inti
 ```
 
-Tanpa Supabase, aplikasi berjalan dengan data contoh di memori (tidak tersimpan).
+Tanpa Supabase, data disimpan di perangkat (mulai dengan beberapa contoh task).
 
 ## Menyambungkan ke Supabase
 

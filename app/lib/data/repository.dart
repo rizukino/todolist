@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -160,3 +163,71 @@ class SupabaseRepository implements TaskRepository {
     );
   }
 }
+
+/// Menyimpan semua data di perangkat (tanpa akun). Dipakai saat Supabase belum dikonfigurasi.
+/// Saat pertama dibuka, diisi contoh task supaya fiturnya langsung terlihat.
+class LocalRepository implements TaskRepository {
+  LocalRepository(this.prefs);
+  final SharedPreferencesAsync prefs;
+  final Map<String, Task> _tasks = {};
+  static const _key = 'tasks_v1';
+
+  @override
+  Future<(List<TaskList>, List<Task>)> load() async {
+    final (lists, seed) = await InMemoryRepository().load();
+    final raw = await prefs.getString(_key);
+    final tasks = raw == null ? seed : [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
+    _tasks
+      ..clear()
+      ..addEntries(tasks.map((t) => MapEntry(t.id, t)));
+    if (raw == null) await _flush();
+    return (lists, tasks);
+  }
+
+  @override
+  Future<void> upsert(Task task) async {
+    _tasks[task.id] = task;
+    await _flush();
+  }
+
+  @override
+  Future<void> delete(String taskId) async {
+    _tasks.remove(taskId);
+    await _flush();
+  }
+
+  Future<void> _flush() => prefs.setString(_key, jsonEncode([for (final t in _tasks.values) taskToJson(t)]));
+}
+
+Map<String, dynamic> taskToJson(Task t) => {
+      'id': t.id,
+      'list': t.listId,
+      'title': t.title,
+      'notes': t.notes,
+      'priority': t.priority.index,
+      'due': t.dueDate?.toIso8601String(),
+      'minutes': t.dueMinutes,
+      'reminders': [for (final r in t.reminders) r.name],
+      'rrule': t.repeat.toRRule(),
+      'completed': t.completedAt?.toIso8601String(),
+      'order': t.sortOrder,
+      'steps': [for (final s in t.subtasks) {'id': s.id, 'title': s.title, 'done': s.done}],
+    };
+
+Task taskFromJson(Map<String, dynamic> m) => Task(
+      id: m['id'] as String,
+      listId: m['list'] as String,
+      title: m['title'] as String,
+      notes: m['notes'] as String? ?? '',
+      priority: Priority.values[m['priority'] as int? ?? 1],
+      dueDate: m['due'] == null ? null : DateTime.parse(m['due'] as String),
+      dueMinutes: m['minutes'] as int?,
+      reminders: {for (final n in (m['reminders'] as List? ?? [])) ReminderOffset.values.byName(n as String)},
+      repeat: RepeatRule.fromRRule(m['rrule'] as String?),
+      completedAt: m['completed'] == null ? null : DateTime.parse(m['completed'] as String),
+      sortOrder: m['order'] as int? ?? 0,
+      subtasks: [
+        for (final s in (m['steps'] as List? ?? []))
+          Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false),
+      ],
+    );

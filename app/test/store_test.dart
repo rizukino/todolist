@@ -51,6 +51,13 @@ void main() {
     expect(dateOnly(t.dueDate!), DateTime(2026, 12, 5));
   });
 
+  test('task tersimpan dan terbaca ulang utuh (JSON)', () {
+    for (final t in store.todayTasks) {
+      final back = taskFromJson(taskToJson(t));
+      expect(taskToJson(back), taskToJson(t));
+    }
+  });
+
   test('lewat tenggat dihitung dalam hari', () {
     expect(store.daysLate(store.todayTasks.first), 1);
   });

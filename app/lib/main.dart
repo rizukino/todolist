@@ -10,7 +10,7 @@ import 'ui/celebration.dart';
 import 'ui/home_screen.dart';
 import 'ui/onboarding_screen.dart';
 
-/// Isi lewat --dart-define. Tanpa keduanya aplikasi berjalan dengan data contoh di memori.
+/// Isi lewat --dart-define. Tanpa keduanya data disimpan di perangkat (LocalRepository).
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
@@ -19,7 +19,7 @@ Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = false; // font dibundel, aplikasi tetap rapi saat offline
   final prefs = SharedPreferencesAsync();
 
-  TaskRepository repo = InMemoryRepository();
+  TaskRepository repo = LocalRepository(prefs);
   if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
     await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseAnonKey);
     final auth = Supabase.instance.client.auth;
