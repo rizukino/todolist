@@ -27,16 +27,16 @@ class BeresStore extends ChangeNotifier {
 
   DateTime get today => dateOnly(_clock());
 
-  /// "Selamat pagi, Salsa Nabila" (tanpa nama kalau belum diisi).
+  /// "Selamat Pagi, Salsa Nabila" (tanpa nama kalau belum diisi).
   String get greeting {
     final h = _clock().hour;
     final part = h >= 3 && h < 11
-        ? 'pagi'
+        ? 'Pagi'
         : h < 15 && h >= 11
-        ? 'siang'
+        ? 'Siang'
         : h < 18 && h >= 15
-        ? 'sore'
-        : 'malam';
+        ? 'Sore'
+        : 'Malam';
     final n = userName.trim();
     return n.isEmpty ? 'Selamat $part' : 'Selamat $part, $n';
   }
@@ -44,6 +44,7 @@ class BeresStore extends ChangeNotifier {
   void setName(String name) {
     userName = name;
     persist?.call('name', name.trim());
+    notifyListeners();
   }
 
   Future<void> load() async {

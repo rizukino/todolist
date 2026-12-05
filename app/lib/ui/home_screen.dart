@@ -192,6 +192,43 @@ class _TabBar extends StatelessWidget {
   }
 }
 
+Future<void> _editName(BuildContext context, BeresStore store) async {
+  final k = BeresTokens.of(context);
+  final c = TextEditingController(text: store.userName);
+  void save(BuildContext ctx) {
+    store.setName(c.text);
+    Navigator.pop(ctx);
+  }
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: k.surface,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => save(ctx),
+          decoration: const InputDecoration(labelText: 'Nama kamu', hintText: 'Misal: Salsa Nabila'),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: k.strong, foregroundColor: k.onStrong),
+            onPressed: () => save(ctx),
+            child: const Text('Simpan'),
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
 class _TodayView extends StatelessWidget {
   const _TodayView({required this.store});
   final BeresStore store;
@@ -211,11 +248,14 @@ class _TodayView extends StatelessWidget {
           style: TextStyle(fontSize: 12.5, color: k.muted, fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 4),
-        Text(copy.today, style: k.display.copyWith(color: k.ink)),
-        const SizedBox(height: 6),
-        Text(
-          store.greeting,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: k.isDark ? k.primary : k.strong),
+        // Judul layar = sapaan. Ketuk untuk mengisi atau mengganti nama.
+        Semantics(
+          button: true,
+          hint: 'Ganti nama',
+          child: GestureDetector(
+            onTap: () => _editName(context, store),
+            child: Text(store.greeting.replaceFirst(', ', ',\n'), style: k.display.copyWith(color: k.ink, height: 1.08)),
+          ),
         ),
         const SizedBox(height: 16),
         if (tasks.isEmpty)
