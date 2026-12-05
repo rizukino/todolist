@@ -63,30 +63,31 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               // Isi tab bergeser sedikit ke arah tab yang dituju sambil fade (gaya Ritme HR).
-              child: AnimatedSwitcher(
-                duration: Motion.fast,
-                reverseDuration: const Duration(milliseconds: 150),
-                switchInCurve: Motion.emphasized,
-                transitionBuilder: (child, a) {
-                  final incoming = child.key == ValueKey(_tab);
-                  final dir = (_tab >= _prev ? 1.0 : -1.0) * (incoming ? 1 : -1);
-                  return FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(begin: Offset(.06 * dir, 0), end: Offset.zero).animate(a),
+              // Antar tab bergeser seperti halaman: yang baru masuk dari arah tab tujuan, yang lama keluar ke sisi lain.
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 380),
+                  switchInCurve: Motion.emphasized,
+                  switchOutCurve: Motion.emphasized.flipped,
+                  layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
+                  transitionBuilder: (child, a) {
+                    final incoming = child.key == ValueKey(_tab);
+                    final dir = (_tab >= _prev ? 1.0 : -1.0) * (incoming ? 1 : -1);
+                    return SlideTransition(
+                      position: Tween(begin: Offset(dir, 0), end: Offset.zero).animate(a),
                       child: child,
-                    ),
-                  );
-                },
-                child: KeyedSubtree(
-                  key: ValueKey(_tab),
-                  child: switch (_tab) {
-                    0 => _TodayView(store: store),
-                    1 => CalendarView(store: store),
-                    2 => FocusView(store: store, timer: _timer),
-                    3 => HabitsView(store: store),
-                    _ => MeView(store: store),
+                    );
                   },
+                  child: KeyedSubtree(
+                    key: ValueKey(_tab),
+                    child: switch (_tab) {
+                      0 => _TodayView(store: store),
+                      1 => CalendarView(store: store),
+                      2 => FocusView(store: store, timer: _timer),
+                      3 => HabitsView(store: store),
+                      _ => MeView(store: store),
+                    },
+                  ),
                 ),
               ),
             ),
