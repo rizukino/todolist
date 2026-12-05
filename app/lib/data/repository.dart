@@ -136,15 +136,30 @@ class SupabaseRepository implements TaskRepository {
   /// False kalau migrasi kolom harga/budget belum dijalankan di Supabase.
   bool _hasPriceColumns = true;
 
+  /// Simpanan per task dijalankan berurutan; kalau tidak, hapus+tulis barang dari simpanan
+  /// yang bertabrakan bisa saling menimpa.
+  final Map<String, Future<void>> _queue = {};
+
+  Future<void> _serial(String id, Future<void> Function() job) {
+    final next = (_queue[id] ?? Future.value()).catchError((_) {}).then((_) => job());
+    _queue[id] = next;
+    return next.whenComplete(() {
+      if (identical(_queue[id], next)) _queue.remove(id);
+    });
+  }
+
   @override
-  Future<void> upsert(Task t) async {
-    try {
-      await _upsert(t, withPrices: _hasPriceColumns);
-    } on PostgrestException catch (e) {
-      if (!_hasPriceColumns || e.code != 'PGRST204') rethrow;
-      _hasPriceColumns = false;
-      await _upsert(t, withPrices: false);
-    }
+  Future<void> upsert(Task t) {
+    final snapshot = taskFromJson(taskToJson(t)); // isi saat dipanggil, bukan saat giliran tiba
+    return _serial(t.id, () async {
+      try {
+        await _upsert(snapshot, withPrices: _hasPriceColumns);
+      } on PostgrestException catch (e) {
+        if (!_hasPriceColumns || e.code != 'PGRST204') rethrow;
+        _hasPriceColumns = false;
+        await _upsert(snapshot, withPrices: false);
+      }
+    });
   }
 
   Future<void> _upsert(Task t, {required bool withPrices}) async {
@@ -164,19 +179,21 @@ class SupabaseRepository implements TaskRepository {
       'sort_order': t.sortOrder,
       'deleted_at': null,
     });
-    await client.from('subtasks').delete().eq('task_id', t.id);
+    // Tulis barang lewat id-nya dulu, baru hapus yang sudah tidak ada. Kalau langkah kedua gagal,
+    // tidak ada barang yang hilang.
     if (t.subtasks.isNotEmpty) {
-      await client.from('subtasks').insert([
+      await client.from('subtasks').upsert([
         for (final (i, s) in t.subtasks.indexed)
           {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i, if (withPrices) 'price': s.price},
       ]);
     }
+    final gone = client.from('subtasks').delete().eq('task_id', t.id);
+    await (t.subtasks.isEmpty ? gone : gone.not('id', 'in', '(${t.subtasks.map((s) => s.id).join(',')})'));
   }
 
   @override
-  Future<void> delete(String taskId) async {
-    await client.from('tasks').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', taskId);
-  }
+  Future<void> delete(String taskId) =>
+      _serial(taskId, () => client.from('tasks').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', taskId));
 
   Task _fromRow(Map<String, dynamic> r) {
     final subs = (r['subtasks'] as List? ?? [])..sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
@@ -216,8 +233,18 @@ class LocalRepository implements TaskRepository {
   @override
   Future<(List<TaskList>, List<Task>)> load() async {
     final (lists, seed) = await InMemoryRepository().load();
-    final raw = await prefs.getString(_key);
-    var tasks = raw == null ? [...seed] : [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
+    var raw = await prefs.getString(_key);
+    List<Task>? saved;
+    if (raw != null) {
+      try {
+        saved = [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
+      } catch (_) {
+        // Isi rusak: simpan cadangannya dan mulai lagi, supaya perubahan berikutnya tetap tersimpan.
+        await prefs.setString('${_key}_rusak', raw);
+        raw = null;
+      }
+    }
+    var tasks = saved ?? [...seed];
     final stored = int.tryParse(await prefs.getString('seed_v') ?? '') ?? 1;
     if (raw != null && stored < seedVersion) tasks = refreshSeed(tasks, seed, await prefs.getString('seed_snapshot'));
     _tasks
@@ -339,4 +366,114 @@ class FallbackRepository implements TaskRepository {
 
   @override
   Future<void> delete(String taskId) => _active.delete(taskId);
+}
+
+/// Supabase dengan salinan di perangkat. Setiap perubahan langsung ditulis ke salinan, lalu
+/// dikirim ke Supabase; yang gagal terkirim (misal sinyal hilang) diantre dan dikirim ulang
+/// saat aplikasi dibuka lagi atau saat perubahan berikutnya berhasil. Kalau Supabase tidak
+/// bisa dibuka, aplikasi memakai salinan terakhir, bukan data contoh.
+class SyncedRepository implements TaskRepository {
+  SyncedRepository(this.cloud, this.prefs, {this.timeout = const Duration(seconds: 10)});
+  final TaskRepository cloud;
+  final SharedPreferencesAsync prefs;
+  final Duration timeout;
+
+  static const _cacheKey = 'cloud_cache_v1', _pendingKey = 'cloud_pending_v1';
+  List<TaskList> _lists = [];
+  final Map<String, Task> _tasks = {};
+
+  /// id task -> perubahan terakhir yang belum sampai: task (upsert) atau null (hapus).
+  final Map<String, Task?> _pending = {};
+  bool offline = false;
+
+  @override
+  Future<(List<TaskList>, List<Task>)> load() async {
+    await _readLocal();
+    try {
+      await _flushPending().timeout(timeout);
+      final (lists, tasks) = await cloud.load().timeout(timeout);
+      offline = false;
+      _lists = lists;
+      _tasks
+        ..clear()
+        ..addEntries(tasks.map((t) => MapEntry(t.id, t)));
+      // Yang masih tertahan di antrean tetap menang atas isi Supabase.
+      _pending.forEach((id, t) => t == null ? _tasks.remove(id) : _tasks[id] = t);
+      await _saveCache();
+    } catch (_) {
+      offline = true;
+      if (_lists.isEmpty) _lists = const [TaskList(id: 'inbox', name: 'Inbox', color: ListColor.muted, isInbox: true)];
+    }
+    return (_lists, _tasks.values.toList());
+  }
+
+  @override
+  Future<void> upsert(Task task) => _write(task.id, taskFromJson(taskToJson(task)));
+
+  @override
+  Future<void> delete(String taskId) => _write(taskId, null);
+
+  Future<void> _write(String id, Task? t) async {
+    t == null ? _tasks.remove(id) : _tasks[id] = t;
+    _pending[id] = t;
+    await _saveCache();
+    try {
+      await _flushPending();
+      offline = false;
+    } catch (_) {
+      offline = true; // tetap di antrean, dikirim lagi nanti
+    }
+  }
+
+  Future<void> _flushPending() async {
+    for (final id in [..._pending.keys]) {
+      final t = _pending[id];
+      try {
+        await (t == null ? cloud.delete(id) : cloud.upsert(t));
+      } on PostgrestException {
+        // Ditolak server (bukan masalah sinyal): mengulang tidak akan berhasil, jangan menahan antrean.
+      }
+      if (identical(_pending[id], t)) _pending.remove(id);
+    }
+    await _savePending();
+  }
+
+  Future<void> _readLocal() async {
+    try {
+      final raw = await prefs.getString(_cacheKey);
+      if (raw != null) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        _lists = [for (final l in m['lists'] as List) _listFromJson(l as Map<String, dynamic>)];
+        _tasks
+          ..clear()
+          ..addEntries([for (final t in m['tasks'] as List) taskFromJson(t as Map<String, dynamic>)].map((t) => MapEntry(t.id, t)));
+      }
+      final pending = await prefs.getString(_pendingKey);
+      if (pending != null) {
+        for (final e in (jsonDecode(pending) as Map<String, dynamic>).entries) {
+          _pending[e.key] = e.value == null ? null : taskFromJson(e.value as Map<String, dynamic>);
+        }
+      }
+    } catch (_) {
+      // Salinan rusak: abaikan, Supabase tetap sumber utama.
+    }
+  }
+
+  Future<void> _saveCache() => prefs
+      .setString(
+        _cacheKey,
+        jsonEncode({
+          'lists': [for (final l in _lists) _listToJson(l)],
+          'tasks': [for (final t in _tasks.values) taskToJson(t)],
+        }),
+      )
+      .then((_) => _savePending())
+      .catchError((_) {});
+
+  Future<void> _savePending() =>
+      prefs.setString(_pendingKey, jsonEncode({for (final e in _pending.entries) e.key: e.value == null ? null : taskToJson(e.value!)})).catchError((_) {});
+
+  static Map<String, dynamic> _listToJson(TaskList l) => {'id': l.id, 'name': l.name, 'color': l.color.name, 'inbox': l.isInbox};
+  static TaskList _listFromJson(Map<String, dynamic> m) =>
+      TaskList(id: m['id'] as String, name: m['name'] as String, color: ListColor.values.byName(m['color'] as String), isInbox: m['inbox'] as bool? ?? false);
 }

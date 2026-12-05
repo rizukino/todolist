@@ -22,7 +22,7 @@ To-do list yang terasa personal sejak menit pertama, dan isinya lebih dari sekad
 
 ## Positioning
 
-User memilih gender saat onboarding, dan pilihan itu menentukan tema awal: Mekar (perempuan), Tangguh (laki-laki), atau Kalem (tidak mau menyebut). Tema bisa diganti kapan saja. Tema mengubah warna, huruf, bentuk, gambar progres, selebrasi, dan gaya bahasa, bukan cuma warna aksen.
+User memilih gender saat onboarding, dan pilihan itu menentukan tema awal: Mekar (perempuan), Tangguh (laki-laki), atau Kalem (tidak mau menyebut). Tema bisa diganti kapan saja. Tema mengubah warna, huruf, bentuk, gambar progres, dan selebrasi, bukan cuma warna aksen. Gaya bahasa mengikuti gender, bukan tema: user yang memilih tampilan Tangguh tetap disapa dengan gaya bahasa gendernya. Gender bisa diubah sendiri di Saya.
 
 ## Operating Context
 
@@ -40,7 +40,7 @@ Dipakai sekilas berkali-kali sehari di HP: cek Hari Ini di pagi hari, tambah tas
 
 - Nama kerja: Beres.
 - Tiga tema: Mekar, Tangguh, Kalem. Arah visualnya sudah disetujui di `design/tema-hari-ini.html`.
-- Bahasa Indonesia yang akrab tapi dewasa. Gaya bahasa per tema ada di spec bagian 7.
+- Bahasa Indonesia yang akrab tapi dewasa. Gaya bahasa per gender ada di spec bagian 7 (contoh di sana ditulis per tema padanannya).
 - Task yang lewat tenggat tidak pernah "dimarahi".
 
 ## Evidence on Hand

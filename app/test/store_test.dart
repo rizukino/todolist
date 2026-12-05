@@ -2,6 +2,8 @@ import 'package:beres/data/repository.dart';
 import 'package:beres/data/store.dart';
 import 'package:beres/domain/recurrence.dart';
 import 'package:beres/domain/task.dart';
+import 'package:beres/theme/beres_theme.dart';
+import 'package:beres/theme/copy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -84,6 +86,56 @@ void main() {
     expect(repo.usingFallback, isTrue);
     expect(s.todayTasks, hasLength(5));
   });
+
+  test('batal centang tugas berulang setelah aplikasi dibuka ulang tidak membuat kejadian dobel', () async {
+    final laporan = store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim laporan'));
+    store.toggleDone(laporan.id);
+    // Aplikasi dibuka ulang: catatan di memori hilang, tugasnya tetap.
+    final reopened = BeresStore(_Fixed(store), clock: () => now);
+    await reopened.load();
+    reopened.toggleDone(laporan.id); // batal
+    reopened.toggleDone(laporan.id); // centang lagi
+    expect(reopened.tasksIn('kerja').where((t) => t.title == laporan.title && !t.done), hasLength(1));
+  });
+
+  test('data kebiasaan yang rusak tidak menghentikan aplikasi; cadangannya disimpan', () {
+    final saved = <String, String>{};
+    final s = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => saved[k] = v)..loadExtras(habitsJson: '[{"id":', focusJson: 'x');
+    expect(s.habits, isEmpty);
+    expect(s.focus, isEmpty);
+    expect(saved['habits_v1_rusak'], '[{"id":');
+  });
+
+  test('hapus kebiasaan bisa dibatalkan di posisi semula', () {
+    store.loadExtras();
+    final h = store.habits[1];
+    final at = store.removeHabit(h.id);
+    store.restoreHabit(h, at);
+    expect(store.habits[1].id, h.id);
+  });
+
+  test('gender menentukan gaya bahasa; tema hanya tampilan', () {
+    final saved = <String, String>{};
+    final s = BeresStore(InMemoryRepository(), persist: (k, v) => saved[k] = v)..chooseGender(BeresThemeId.mekar);
+    s.setTheme(BeresThemeId.tangguh);
+    expect(s.gender, BeresThemeId.mekar);
+    expect(saved, containsPair('gender', 'mekar'));
+    final k = buildTheme(s.theme, voice: s.gender).extension<BeresTokens>()!;
+    expect(k.id, BeresThemeId.tangguh);
+    expect(BeresCopy.of(k.voice).addHint, 'Tambah sesuatu buat hari ini');
+  });
+}
+
+/// Repository yang memuat ulang isi store lain (seperti membuka aplikasi lagi).
+class _Fixed implements TaskRepository {
+  _Fixed(this.from);
+  final BeresStore from;
+  @override
+  Future<(List<TaskList>, List<Task>)> load() async => (from.lists, [for (final l in from.lists) ...from.tasksIn(l.id)]);
+  @override
+  Future<void> upsert(Task task) async {}
+  @override
+  Future<void> delete(String taskId) async {}
 }
 
 class _Broken implements TaskRepository {

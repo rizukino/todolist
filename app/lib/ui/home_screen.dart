@@ -53,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.id);
+    final copy = BeresCopy.of(k.voice);
     final store = widget.store;
     final preview = _add.text.trim().isEmpty ? const <String>[] : parseQuick(_add.text, DateTime.now()).chips(store.today);
     return Scaffold(
@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // Antar tab bergeser seperti halaman: yang baru masuk dari arah tab tujuan, yang lama keluar ke sisi lain.
               child: ClipRect(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 380),
+                  duration: context.motion(const Duration(milliseconds: 380)),
                   switchInCurve: Motion.emphasized,
                   switchOutCurve: Motion.emphasized.flipped,
                   layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
@@ -208,7 +208,7 @@ class _TabBar extends StatelessWidget {
           return Stack(
             children: [
               AnimatedPositioned(
-                duration: Motion.slide,
+                duration: context.motion(Motion.slide),
                 curve: Motion.spring,
                 left: slot * index + (slot - 52) / 2,
                 top: bar ? 0 : 4,
@@ -298,13 +298,8 @@ class _TabBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: k.strong,
           borderRadius: BorderRadius.circular(k.pill ? 999 : k.radius + 4),
-          boxShadow: [
-            BoxShadow(
-              color: k.strong.withValues(alpha: on ? .45 : .25),
-              blurRadius: on ? 16 : 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          // Tanpa bayangan (aturan Flat di DESIGN.md); saat aktif diberi cincin warna latar sebagai penanda.
+          border: Border.all(color: on ? k.primary.withValues(alpha: .35) : Colors.transparent, width: 3, strokeAlign: BorderSide.strokeAlignOutside),
         ),
         alignment: Alignment.center,
         child: timerLabel != null
@@ -365,7 +360,7 @@ class _TodayView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.id);
+    final copy = BeresCopy.of(k.voice);
     final tasks = store.todayTasks;
     final done = tasks.where((t) => t.done).length;
     final now = store.today;
@@ -510,7 +505,7 @@ class TaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.id);
+    final copy = BeresCopy.of(k.voice);
     final t = task;
     final meta = TextStyle(fontSize: 12, color: k.muted);
     final list = store.listOf(t);

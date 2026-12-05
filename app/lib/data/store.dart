@@ -20,6 +20,10 @@ class BeresStore extends ChangeNotifier {
   final DateTime Function() _clock;
 
   BeresThemeId theme = BeresThemeId.mekar;
+
+  /// Gender user, disimpan sebagai tema padanannya (Mekar = perempuan, Tangguh = laki-laki,
+  /// Kalem = nggak mau sebut). Menentukan gaya bahasa; tema hanya mengubah tampilan.
+  BeresThemeId gender = BeresThemeId.mekar;
   bool onboarded = false;
   String userName = '';
   bool loaded = false;
@@ -69,11 +73,27 @@ class BeresStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setGender(BeresThemeId g) {
+    gender = g;
+    persist?.call('gender', g.name);
+    notifyListeners();
+  }
+
+  /// Onboarding: memilih gender sekaligus memasang tema padanannya.
+  void chooseGender(BeresThemeId g) {
+    theme = g;
+    persist?.call('theme', g.name);
+    setGender(g);
+  }
+
   void finishOnboarding() {
     onboarded = true;
     persist?.call('onboarded', 'true');
     notifyListeners();
   }
+
+  /// Simpan di latar belakang; kegagalan ditangani repository, jangan sampai jadi error tak tertangkap.
+  void _sync(Future<void> f) => f.catchError((Object e) => debugPrint('Beres: gagal menyimpan: $e'));
 
   TaskList listOf(Task t) => lists.firstWhere((l) => l.id == t.listId, orElse: () => lists.first);
   TaskList get inbox => lists.firstWhere((l) => l.isInbox, orElse: () => lists.first);
@@ -111,12 +131,19 @@ class BeresStore extends ChangeNotifier {
       t.completedAt = _clock();
       if (t.repeat.repeats && t.repeat.isValid) {
         final next = t.nextOccurrence(newId());
-        _tasks.add(next);
-        _spawned[id] = next.id;
-        repo.upsert(next);
+        // Kejadian berikutnya mungkin sudah ada (dicentang, aplikasi ditutup, lalu batal centang):
+        // pakai yang itu, jangan buat dobel.
+        final existing = _tasks
+            .where((x) => !x.done && x.id != id && x.title == next.title && x.listId == next.listId && x.dueDate == next.dueDate)
+            .firstOrNull;
+        if (existing == null) {
+          _tasks.add(next);
+          _spawned[id] = next.id;
+          _sync(repo.upsert(next));
+        }
       }
     }
-    repo.upsert(t);
+    _sync(repo.upsert(t));
     notifyListeners();
     final todays = todayTasks;
     return todays.isNotEmpty && todays.every((x) => x.done);
@@ -137,14 +164,14 @@ class BeresStore extends ChangeNotifier {
       sortOrder: _tasks.length,
     );
     _tasks.add(t);
-    repo.upsert(t);
+    _sync(repo.upsert(t));
     notifyListeners();
     return t;
   }
 
   /// Simpan perubahan pada task (setelah diedit di layar detail).
   void save(Task t) {
-    repo.upsert(t);
+    _sync(repo.upsert(t));
     notifyListeners();
   }
 
@@ -158,13 +185,13 @@ class BeresStore extends ChangeNotifier {
 
   void restore(Task t) {
     _tasks.add(t);
-    repo.upsert(t);
+    _sync(repo.upsert(t));
     notifyListeners();
   }
 
   void _remove(String id) {
     _tasks.removeWhere((t) => t.id == id);
-    repo.delete(id);
+    _sync(repo.delete(id));
     notifyListeners();
   }
 
@@ -189,18 +216,26 @@ class BeresStore extends ChangeNotifier {
   /// Dipanggil sekali saat aplikasi dibuka, dengan isi yang tersimpan (null = belum pernah).
   void loadExtras({String? habitsJson, String? focusJson}) {
     habits.clear();
-    if (habitsJson == null) {
-      habits.addAll(_sampleHabits());
+    List<T>? decode<T>(String? raw, T Function(Map<String, dynamic>) f, String key) {
+      if (raw == null) return null;
+      try {
+        return [for (final m in jsonDecode(raw) as List) f(m as Map<String, dynamic>)];
+      } catch (_) {
+        persist?.call('${key}_rusak', raw); // simpan cadangannya, aplikasi tetap terbuka
+        return null;
+      }
+    }
+
+    final saved = decode(habitsJson, Habit.fromJson, 'habits_v1');
+    if (saved == null) {
+      if (habitsJson == null) habits.addAll(_sampleHabits());
       _saveHabits();
     } else {
-      habits.addAll([for (final m in jsonDecode(habitsJson) as List) Habit.fromJson(m as Map<String, dynamic>)]);
+      habits.addAll(saved);
     }
     focus
       ..clear()
-      ..addAll([
-        if (focusJson != null)
-          for (final m in jsonDecode(focusJson) as List) FocusSession.fromJson(m as Map<String, dynamic>),
-      ]);
+      ..addAll(decode(focusJson, FocusSession.fromJson, 'focus_v1') ?? const []);
   }
 
   List<Habit> _sampleHabits() {
@@ -229,8 +264,17 @@ class BeresStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void removeHabit(String id) {
-    habits.removeWhere((h) => h.id == id);
+  /// Hapus kebiasaan; kembalikan posisinya supaya bisa dibatalkan dengan [restoreHabit].
+  int removeHabit(String id) {
+    final i = habits.indexWhere((h) => h.id == id);
+    if (i >= 0) habits.removeAt(i);
+    _saveHabits();
+    notifyListeners();
+    return i;
+  }
+
+  void restoreHabit(Habit h, int index) {
+    habits.insert(index.clamp(0, habits.length), h);
     _saveHabits();
     notifyListeners();
   }

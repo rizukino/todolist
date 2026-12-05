@@ -101,17 +101,18 @@ QuickParse parseQuick(String input, DateTime now) {
       take(r'\s(?:tgl|tanggal)?\s*(\d{1,2})\s+(' + _bulanRe + r')(?:\s+(\d{4}))?(?=\s)', (m) {
         final d = int.parse(m[1]!), mo = _bulan[m[2]!.toLowerCase()]!;
         var y = m[3] != null ? int.parse(m[3]!) : today.year;
-        if (m[3] == null && DateTime(y, mo, d).isBefore(today)) y++;
-        due = DateTime(y, mo, d);
+        if (m[3] == null && _day(y, mo, d).isBefore(today)) y++;
+        due = _day(y, mo, d);
       }) ||
       take(r'\s(?:tgl|tanggal)\s+(\d{1,2})(?=\s)', (m) {
         final d = int.parse(m[1]!);
-        var x = DateTime(today.year, today.month, d);
-        if (x.isBefore(today)) x = DateTime(today.year, today.month + 1, d);
+        var x = _day(today.year, today.month, d);
+        if (x.isBefore(today)) x = _day(today.year, today.month + 1, d);
         due = x;
       }) ||
-      take(r'\s(?:hari\s+)?(' + _hariRe + r')(\s+depan)?(?=\s)', (m) {
-        final w = _hari[m[1]!.toLowerCase()]!;
+      // "minggu" polos berarti pekan ("minggu ini", "minggu depan"); hari Minggu ditulis "hari minggu" atau "ahad".
+      take(r'\s(?:hari\s+(' + _hariRe + r')|(?!minggu\s)(' + _hariRe + r'))(\s+depan)?(?=\s)', (m) {
+        final w = _hari[(m[1] ?? m[2])!.toLowerCase()]!;
         var add = (w - today.weekday) % 7;
         if (add == 0) add = 7;
         due = today.add(Duration(days: add));
@@ -144,6 +145,12 @@ QuickParse parseQuick(String input, DateTime now) {
   var title = s.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
   return QuickParse(title: title, dueDate: due, minutes: minutes, repeat: repeat, priority: priority, listName: list);
+}
+
+/// Tanggal tanpa meluber ke bulan berikutnya: tgl 31 di bulan 30 hari = tanggal 30.
+DateTime _day(int y, int m, int d) {
+  final last = DateTime(y, m + 1, 0).day;
+  return DateTime(y, m, d > last ? last : d);
 }
 
 /// "28rb", "28k", "Rp28.000", "28.000" di akhir nama barang -> harga dalam rupiah.

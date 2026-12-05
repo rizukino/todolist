@@ -32,7 +32,7 @@ class BeresCopy {
       'Tambah misi',
       (d) => d == 1 ? 'Ketinggalan sejak kemarin' : 'Ketinggalan $d hari',
       'Coba centang misi pertamamu',
-      (d, n) => d == n ? 'Semua misi tuntas. Mantap!' : 'dari $n misi tuntas',
+      (d, n) => d == n ? 'Semua misi tuntas. Mantap!' : '$d dari $n misi tuntas',
       'Belum ada misi hari ini. Tambahkan satu, langsung jalan.',
       'Bagian ini masih dikerjakan.',
     ),

@@ -44,15 +44,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 34 : 28, height: 1.1, color: k.ink),
                   ),
                   const SizedBox(height: 8),
-                  Text('Tenang, tema bisa diganti kapan aja di Pengaturan.', style: TextStyle(color: k.muted, fontSize: 14)),
+                  Text('Tema bisa diganti kapan aja di Saya, gaya bahasanya tetap.', style: TextStyle(color: k.muted, fontSize: 14)),
                   const SizedBox(height: 20),
                   for (final id in BeresThemeId.values) ...[
                     _Option(
                       id: id,
-                      selected: store.theme == id,
+                      selected: store.gender == id,
                       onTap: () {
                         CelebrationLayer.of(context).clear();
-                        store.setTheme(id);
+                        store.chooseGender(id);
                       },
                     ),
                     const SizedBox(height: 8),
@@ -83,7 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(left: 8),
-                          child: Text(BeresCopy.of(k.id).tryIt, style: TextStyle(fontSize: 12, color: k.muted)),
+                          child: Text(BeresCopy.of(k.voice).tryIt, style: TextStyle(fontSize: 12, color: k.muted)),
                         ),
                         Row(
                           children: [

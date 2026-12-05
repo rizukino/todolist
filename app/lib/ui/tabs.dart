@@ -105,7 +105,7 @@ class _CalendarViewState extends State<CalendarView> {
                       children: [
                         // Lingkaran pilihan meluncur ke tanggal yang diketuk.
                         AnimatedPositioned(
-                          duration: Motion.slide,
+                          duration: context.motion(Motion.slide),
                           curve: Motion.spring,
                           left: (idx % 7) * cw + (cw - 38) / 2,
                           top: (idx ~/ 7) * ch + (ch - 38) / 2,
@@ -193,8 +193,10 @@ class _CalendarViewState extends State<CalendarView> {
               borderRadius: k.pill ? null : BorderRadius.circular(k.checkRadius),
               border: isToday && !sel ? Border.all(color: k.primary, width: 1.5) : null,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            // Angka di tengah, titik tugas menempel di bawah; tetap muat saat huruf diperbesar.
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
               children: [
                 AnimatedDefaultTextStyle(
                   duration: Motion.fast,
@@ -206,11 +208,13 @@ class _CalendarViewState extends State<CalendarView> {
                   ),
                   child: Text('${d.day}'),
                 ),
-                Container(
-                  width: 4,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 2),
-                  decoration: BoxDecoration(color: dot ? (sel ? k.onStrong : k.primary) : Colors.transparent, shape: BoxShape.circle),
+                Positioned(
+                  bottom: 3,
+                  child: Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(color: dot ? (sel ? k.onStrong : k.primary) : Colors.transparent, shape: BoxShape.circle),
+                  ),
                 ),
               ],
             ),
@@ -372,15 +376,18 @@ class FocusView extends StatelessWidget {
                 child: CustomPaint(
                   painter: _RingPainter(progress: timer.active ? timer.progress : 0, track: k.line, fill: k.primary, head: k.accent),
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          timer.label,
-                          style: k.display.copyWith(fontSize: 52, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
-                        ),
-                        Text(timer.running ? 'Sedang fokus' : (timer.paused ? 'Dijeda' : 'Siap mulai'), style: TextStyle(color: k.muted, fontSize: 13)),
-                      ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            timer.label,
+                            style: k.display.copyWith(fontSize: 52, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                          ),
+                          Text(timer.running ? 'Sedang fokus' : (timer.paused ? 'Dijeda' : 'Siap mulai'), style: TextStyle(color: k.muted, fontSize: 13)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -701,8 +708,17 @@ Future<void> _habitDetail(BuildContext context, BeresStore store, Habit h) async
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: k.late, padding: EdgeInsets.zero),
               onPressed: () {
-                store.removeHabit(h.id);
+                final messenger = ScaffoldMessenger.of(context);
+                final at = store.removeHabit(h.id);
                 Navigator.pop(ctx);
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text('${h.name} dihapus'),
+                      action: SnackBarAction(label: 'Batalkan', onPressed: () => store.restoreHabit(h, at)),
+                    ),
+                  );
               },
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
               label: const Text('Hapus kebiasaan'),
@@ -833,7 +849,8 @@ class MeView extends StatelessWidget {
               const Text('Tugas beres per hari', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(height: 10),
               SizedBox(
-                height: 96,
+                // 60 untuk batang + tempat dua baris angka/label yang ikut ukuran huruf.
+                height: 60 + MediaQuery.textScalerOf(context).scale(11) * 2.8 + 8,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -887,12 +904,21 @@ class MeView extends StatelessWidget {
                 onTap: () => editName(context, store),
               ),
               Divider(height: 1, color: k.line),
+              ListTile(
+                leading: Icon(Icons.wc_rounded, color: k.muted),
+                title: const Text('Gender', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('Menentukan gaya bahasa', style: TextStyle(fontSize: 12, color: k.muted)),
+                trailing: Text(store.gender.gender, style: TextStyle(color: k.muted)),
+                onTap: () => _pickGender(context, store),
+              ),
+              Divider(height: 1, color: k.line),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Tema', style: TextStyle(fontWeight: FontWeight.w600)),
+                    Text('Hanya mengubah warna, huruf, dan bentuk.', style: TextStyle(fontSize: 12, color: k.muted)),
                     const SizedBox(height: 8),
                     Segmented<BeresThemeId>(
                       values: BeresThemeId.values,
@@ -913,3 +939,44 @@ class MeView extends StatelessWidget {
     );
   }
 }
+
+/// Ganti gender (gaya bahasa) tanpa mengubah tema.
+Future<void> _pickGender(BuildContext context, BeresStore store) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  builder: (ctx) {
+    final k = BeresTokens.of(ctx);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text('Gender', style: k.display.copyWith(fontSize: 24, color: k.ink)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Mengubah gaya bahasa aplikasi. Tema tetap seperti sekarang.', style: TextStyle(color: k.muted)),
+            ),
+            for (final g in BeresThemeId.values)
+              Semantics(
+                inMutuallyExclusiveGroup: true,
+                checked: store.gender == g,
+                child: ListTile(
+                  title: Text(g.gender, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  trailing: store.gender == g ? Icon(Icons.check_rounded, color: k.isDark ? k.primary : k.strong) : null,
+                  onTap: () {
+                    store.setGender(g);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  },
+);

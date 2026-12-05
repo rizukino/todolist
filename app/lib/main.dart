@@ -27,7 +27,7 @@ Future<void> main() async {
       final auth = Supabase.instance.client.auth;
       // Sementara: akun anonim. Login Google/Apple/email menyusul dan ditautkan ke akun ini.
       if (auth.currentUser == null) await auth.signInAnonymously().timeout(const Duration(seconds: 10));
-      repo = FallbackRepository(SupabaseRepository(Supabase.instance.client), repo);
+      repo = SyncedRepository(SupabaseRepository(Supabase.instance.client), prefs);
     } catch (_) {
       // Offline saat pertama buka: tetap jalan dengan data di perangkat.
     }
@@ -35,9 +35,12 @@ Future<void> main() async {
 
   final store = BeresStore(repo, persist: (k, v) => prefs.setString(k, v).catchError((_) {}));
   Future<String?> read(String k) => prefs.getString(k).catchError((_) => null);
-  final theme = await read('theme');
+  final themes = BeresThemeId.values.asNameMap();
+  final theme = themes[await read('theme')] ?? BeresThemeId.mekar;
   store
-    ..theme = BeresThemeId.values.asNameMap()[theme] ?? BeresThemeId.mekar
+    ..theme = theme
+    // Sebelum ada setelan gender, gender sama dengan tema yang dipilih saat onboarding.
+    ..gender = themes[await read('gender')] ?? theme
     ..onboarded = await read('onboarded') == 'true'
     ..userName = await read('name') ?? ''
     ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'));
@@ -55,13 +58,13 @@ class BeresApp extends StatelessWidget {
     builder: (context, _) => MaterialApp(
       title: 'Beres',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(store.theme),
-      themeAnimationDuration: const Duration(milliseconds: 500),
+      theme: buildTheme(store.theme, voice: store.gender),
+      themeAnimationDuration: systemReducesMotion ? Duration.zero : const Duration(milliseconds: 500),
       builder: (context, child) => CelebrationLayer(child: child!),
       // Ganti layar ala Ritme HR: isi baru muncul dengan fade + sedikit membesar, yang lama memudar cepat.
       home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 520),
-        reverseDuration: const Duration(milliseconds: 180),
+        duration: systemReducesMotion ? Duration.zero : const Duration(milliseconds: 520),
+        reverseDuration: systemReducesMotion ? Duration.zero : const Duration(milliseconds: 180),
         switchInCurve: Motion.emphasized,
         transitionBuilder: (child, a) => FadeTransition(
           opacity: a,

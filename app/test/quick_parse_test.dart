@@ -65,4 +65,18 @@ void main() {
     expect(h.streak(d), 3);
     expect(h.bestStreak(), 3);
   });
+
+  test('tanggal yang tidak ada di bulan itu jatuh ke hari terakhir, bukan bulan depan', () {
+    final nov = DateTime(2026, 11, 5);
+    expect(parseQuick('bayar kos tgl 31', nov).dueDate, DateTime(2026, 11, 30));
+    expect(parseQuick('servis motor 30 feb', now).dueDate, DateTime(2027, 2, 28));
+  });
+
+  test('"minggu" polos berarti pekan; hari Minggu ditulis "hari minggu"', () {
+    final p = parseQuick('rapat evaluasi minggu ini', now);
+    expect(p.title, 'Rapat evaluasi minggu ini');
+    expect(p.dueDate, isNull);
+    expect(parseQuick('cuci mobil hari minggu', now).dueDate, DateTime(2026, 12, 6));
+    expect(parseQuick('arisan senin', now).dueDate, DateTime(2026, 12, 7));
+  });
 }

@@ -24,7 +24,8 @@ class BeresCard extends StatelessWidget {
         border: Border.all(color: k.line),
         borderRadius: BorderRadius.circular(radius ?? k.radius),
       ),
-      child: child,
+      // Material bening supaya efek ketuk ListTile/InkWell di dalam kartu terlihat.
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -82,10 +83,14 @@ class ProgressSignature extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.id);
-    final msg = Text(copy.progress(done, total), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, height: 1.4));
+    final copy = BeresCopy.of(k.voice);
+    const style = TextStyle(fontWeight: FontWeight.w600, fontSize: 14, height: 1.4);
+    final full = copy.progress(done, total);
+    final msg = Text(full, style: style);
     final all = total > 0 && done == total;
     if (k.id == BeresThemeId.tangguh) {
+      // Angka sudah ditulis besar di kiri, jadi jangan diulang di kalimat (gaya bahasa bisa dari gender lain).
+      final rest = Text(full.startsWith('$done ') ? full.substring('$done '.length) : full, style: style);
       return BeresCard(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
         child: Column(
@@ -100,7 +105,7 @@ class ProgressSignature extends StatelessWidget {
                 children: [
                   Text('$done', style: k.display.copyWith(fontSize: 38, height: .9, color: k.ink)),
                   const SizedBox(width: 10),
-                  Expanded(child: msg),
+                  Expanded(child: rest),
                 ],
               ),
             const SizedBox(height: 8),
@@ -250,7 +255,7 @@ class Segmented<T> extends StatelessWidget {
         children: [
           Positioned.fill(
             child: AnimatedAlign(
-              duration: Motion.fast,
+              duration: context.motion(Motion.fast),
               curve: Motion.emphasized,
               alignment: Alignment(values.length == 1 ? 0 : -1 + 2 * values.indexOf(selected) / (values.length - 1), 0),
               child: FractionallySizedBox(

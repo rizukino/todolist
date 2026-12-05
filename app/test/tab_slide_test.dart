@@ -13,10 +13,12 @@ void main() {
     final now = DateTime(2026, 12, 5, 16);
     final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
     await store.load();
-    await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(BeresThemeId.mekar),
-      home: CelebrationLayer(child: HomeScreen(store: store)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(BeresThemeId.mekar),
+        home: CelebrationLayer(child: HomeScreen(store: store)),
+      ),
+    );
     // Biarkan font bawaan selesai dimuat dulu.
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
@@ -32,6 +34,29 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(month).dx, lessThan(40));
+    expect(find.text('Selamat Sore'), findsNothing);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('"kurangi gerakan" menyala: tab langsung berganti tanpa geser', (tester) async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    final now = DateTime(2026, 12, 5, 16);
+    final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
+    await store.load();
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(800, 600), disableAnimations: true),
+      child: MaterialApp(
+        theme: buildTheme(BeresThemeId.mekar),
+        home: CelebrationLayer(child: HomeScreen(store: store)),
+      ),
+    ));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kalender'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getTopLeft(find.text('Desember 2026')).dx, lessThan(40)); // sudah di tempat
     expect(find.text('Selamat Sore'), findsNothing);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();

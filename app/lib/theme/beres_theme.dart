@@ -15,6 +15,16 @@ abstract final class Motion {
   static const spring = Cubic(0.32, 1.32, 0.5, 1);
 }
 
+/// Setelan "kurangi gerakan" dari sistem (atau prefers-reduced-motion di browser).
+bool get systemReducesMotion => WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+
+extension ReduceMotion on BuildContext {
+  bool get reduceMotion => MediaQuery.maybeDisableAnimationsOf(this) ?? false;
+
+  /// [d], atau langsung (tanpa gerak) kalau user menyalakan "kurangi gerakan".
+  Duration motion(Duration d) => reduceMotion ? Duration.zero : d;
+}
+
 /// Halaman baru masuk dari kanan dengan fade; halaman di bawahnya sedikit memudar.
 class _PushTransitions extends PageTransitionsBuilder {
   const _PushTransitions();
@@ -24,6 +34,7 @@ class _PushTransitions extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> a, Animation<double> b, Widget child) {
+    if (context.reduceMotion) return child;
     final inA = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Curves.easeInCubic);
     return FadeTransition(
       opacity: Tween(begin: 1.0, end: .6).animate(CurvedAnimation(parent: b, curve: Curves.easeOut)),
@@ -69,9 +80,13 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
     required this.checkRadius,
     required this.pill,
     required this.display,
-  });
+    BeresThemeId? voice,
+  }) : voice = voice ?? id;
 
   final BeresThemeId id;
+
+  /// Gaya bahasa (misi/tugas, kalimat penyemangat). Mengikuti gender user, bukan tema.
+  final BeresThemeId voice;
   final Color bg, surface, ink, muted, primary, strong, onStrong, accent, tertiary, line, late;
 
   /// Sudut kartu.
@@ -157,7 +172,25 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
   };
 
   @override
-  BeresTokens copyWith() => this;
+  BeresTokens copyWith({BeresThemeId? voice}) => BeresTokens(
+    id: id,
+    voice: voice ?? this.voice,
+    bg: bg,
+    surface: surface,
+    ink: ink,
+    muted: muted,
+    primary: primary,
+    strong: strong,
+    onStrong: onStrong,
+    accent: accent,
+    tertiary: tertiary,
+    line: line,
+    late: late,
+    radius: radius,
+    checkRadius: checkRadius,
+    pill: pill,
+    display: display,
+  );
 
   @override
   BeresTokens lerp(BeresTokens? other, double t) {
@@ -166,6 +199,7 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
     final pick = t < .5 ? this : other;
     return BeresTokens(
       id: pick.id,
+      voice: other.voice,
       bg: c(bg, other.bg),
       surface: c(surface, other.surface),
       ink: c(ink, other.ink),
@@ -185,8 +219,9 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
   }
 }
 
-ThemeData buildTheme(BeresThemeId id) {
-  final k = BeresTokens.forId(id);
+/// [voice] = gaya bahasa dari gender user; tanpa itu ikut tema.
+ThemeData buildTheme(BeresThemeId id, {BeresThemeId? voice}) {
+  final k = BeresTokens.forId(id).copyWith(voice: voice);
   final base = ThemeData(
     brightness: k.isDark ? Brightness.dark : Brightness.light,
     colorScheme: ColorScheme.fromSeed(

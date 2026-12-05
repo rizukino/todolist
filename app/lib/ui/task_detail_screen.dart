@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repository.dart';
@@ -26,8 +28,25 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   late final _notes = TextEditingController(text: t.notes);
   final _step = TextEditingController();
 
+  /// Ketikan di judul dan catatan disimpan setelah jeda singkat, bukan setiap huruf.
+  Timer? _typing;
+
+  void _saveSoon() {
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 600), _save);
+  }
+
   @override
   void dispose() {
+    if (_typing?.isActive ?? false) {
+      // Ketikan terakhir belum tersimpan: simpan setelah layar ditutup (pohon widget sedang dikunci).
+      _typing!.cancel();
+      t
+        ..title = _title.text.trim().isEmpty ? t.title : _title.text.trim()
+        ..notes = _notes.text;
+      final store = widget.store, task = t;
+      scheduleMicrotask(() => store.save(task));
+    }
     _title.dispose();
     _notes.dispose();
     _step.dispose();
@@ -35,11 +54,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   void _save() {
+    _typing?.cancel();
     t
       ..title = _title.text.trim().isEmpty ? t.title : _title.text.trim()
       ..notes = _notes.text;
     widget.store.save(t);
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _pickDate() async {
@@ -145,7 +165,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                   maxLines: null,
                   style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, height: 1.25, decoration: t.done ? TextDecoration.lineThrough : null),
                   decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.only(top: 9)),
-                  onChanged: (_) => _save(),
+                  onChanged: (_) => _saveSoon(),
                 ),
               ),
             ],
@@ -299,7 +319,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                       hintText: 'Tulis catatan',
                       hintStyle: TextStyle(color: k.muted),
                     ),
-                    onChanged: (_) => _save(),
+                    onChanged: (_) => _saveSoon(),
                   ),
                 ),
               ],
@@ -364,7 +384,8 @@ Future<void> _askAmount(BuildContext context, String title, int? current, ValueC
   final c = TextEditingController(text: current?.toString() ?? '');
   void save(BuildContext ctx) {
     final digits = c.text.replaceAll(RegExp(r'[^0-9]'), '');
-    onSave(digits.isEmpty ? null : int.parse(digits));
+    // Maksimal Rp 999 miliar; angka lebih panjang dipotong supaya tidak meluap.
+    onSave(digits.isEmpty ? null : int.parse(digits.length > 12 ? digits.substring(0, 12) : digits));
     Navigator.pop(ctx);
   }
 
