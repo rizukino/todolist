@@ -48,8 +48,7 @@ class InMemoryRepository implements TaskRepository {
     return (
       lists,
       [
-        Task(
-          id: _seedId(1), listId: 'urusan', title: 'Perpanjang SIM', dueDate: today.subtract(const Duration(days: 1))),
+        Task(id: _seedId(1), listId: 'urusan', title: 'Perpanjang SIM', dueDate: today.subtract(const Duration(days: 1))),
         Task(
           id: _seedId(2),
           listId: 'kerja',
@@ -67,15 +66,23 @@ class InMemoryRepository implements TaskRepository {
             Subtask(id: newId(), title: 'Kirim email ke Bu Rina'),
           ],
         ),
-        Task(
-          id: _seedId(3), listId: 'keluarga', title: 'Jemput Malik les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
+        Task(id: _seedId(3), listId: 'keluarga', title: 'Jemput Malik les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
         Task(
           id: _seedId(4),
           listId: 'rumah',
           title: 'Belanja mingguan',
           dueDate: today,
+          budget: 400000,
           subtasks: [
-            for (final b in ['Beras 5 kg', 'Telur 1 kg', 'Minyak goreng', 'Sayur bayam', 'Susu UHT', 'Sabun cuci piring']) Subtask(id: newId(), title: b),
+            for (final (i, (b, p)) in [
+              ('Beras 5 kg', 78000),
+              ('Telur 1 kg', 29000),
+              ('Minyak goreng 2 L', 38000),
+              ('Sayur bayam', 6000),
+              ('Susu UHT 1 L', 21000),
+              ('Sabun cuci piring', 15000),
+            ].indexed)
+              Subtask(id: _seedId(100 + i), title: b, price: p),
           ],
         ),
         Task(
@@ -86,8 +93,7 @@ class InMemoryRepository implements TaskRepository {
           dueMinutes: 9 * 60,
           reminders: {ReminderOffset.hour1},
         ),
-        Task(
-          id: _seedId(6), listId: 'rumah', title: 'Bayar listrik', dueDate: today, repeat: RepeatRule.monthly({today.day}), completedAt: now),
+        Task(id: _seedId(6), listId: 'rumah', title: 'Bayar listrik', dueDate: today, repeat: RepeatRule.monthly({today.day}), completedAt: now),
       ],
     );
   }
@@ -127,9 +133,23 @@ class SupabaseRepository implements TaskRepository {
     return (lists, [for (final r in rows) _fromRow(r)]);
   }
 
+  /// False kalau migrasi kolom harga/budget belum dijalankan di Supabase.
+  bool _hasPriceColumns = true;
+
   @override
   Future<void> upsert(Task t) async {
+    try {
+      await _upsert(t, withPrices: _hasPriceColumns);
+    } on PostgrestException catch (e) {
+      if (!_hasPriceColumns || e.code != 'PGRST204') rethrow;
+      _hasPriceColumns = false;
+      await _upsert(t, withPrices: false);
+    }
+  }
+
+  Future<void> _upsert(Task t, {required bool withPrices}) async {
     await client.from('tasks').upsert({
+      if (withPrices) 'budget': t.budget,
       'id': t.id,
       'owner_id': _uid,
       'list_id': t.listId,
@@ -147,7 +167,8 @@ class SupabaseRepository implements TaskRepository {
     await client.from('subtasks').delete().eq('task_id', t.id);
     if (t.subtasks.isNotEmpty) {
       await client.from('subtasks').insert([
-        for (final (i, s) in t.subtasks.indexed) {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i},
+        for (final (i, s) in t.subtasks.indexed)
+          {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i, if (withPrices) 'price': s.price},
       ]);
     }
   }
@@ -171,7 +192,11 @@ class SupabaseRepository implements TaskRepository {
       repeat: RepeatRule.fromRRule(r['recurrence_rule'] as String?),
       completedAt: r['completed_at'] == null ? null : DateTime.parse(r['completed_at'] as String).toLocal(),
       sortOrder: r['sort_order'] as int? ?? 0,
-      subtasks: [for (final s in subs) Subtask(id: s['id'] as String, title: s['title'] as String, done: s['is_done'] as bool? ?? false)],
+      budget: (r['budget'] as num?)?.toInt(),
+      subtasks: [
+        for (final s in subs)
+          Subtask(id: s['id'] as String, title: s['title'] as String, done: s['is_done'] as bool? ?? false, price: (s['price'] as num?)?.toInt()),
+      ],
     );
   }
 }
@@ -186,7 +211,7 @@ class LocalRepository implements TaskRepository {
 
   /// Naikkan setiap kali contoh tugas diubah. Perangkat yang sudah menyimpan contoh versi lama
   /// ikut diperbarui saat dibuka; contoh yang sudah diubah atau dihapus pengguna tidak disentuh.
-  static const seedVersion = 3;
+  static const seedVersion = 4;
 
   @override
   Future<(List<TaskList>, List<Task>)> load() async {
@@ -265,8 +290,9 @@ Map<String, dynamic> taskToJson(Task t) => {
   'completed': t.completedAt?.toIso8601String(),
   'order': t.sortOrder,
   'steps': [
-    for (final s in t.subtasks) {'id': s.id, 'title': s.title, 'done': s.done},
+    for (final s in t.subtasks) {'id': s.id, 'title': s.title, 'done': s.done, 'price': s.price},
   ],
+  'budget': t.budget,
 };
 
 Task taskFromJson(Map<String, dynamic> m) => Task(
@@ -281,7 +307,11 @@ Task taskFromJson(Map<String, dynamic> m) => Task(
   repeat: RepeatRule.fromRRule(m['rrule'] as String?),
   completedAt: m['completed'] == null ? null : DateTime.parse(m['completed'] as String),
   sortOrder: m['order'] as int? ?? 0,
-  subtasks: [for (final s in (m['steps'] as List? ?? [])) Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false)],
+  subtasks: [
+    for (final s in (m['steps'] as List? ?? []))
+      Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false, price: s['price'] as int?),
+  ],
+  budget: m['budget'] as int?,
 );
 
 /// Pakai [primary] (Supabase); kalau gagal tersambung saat dibuka (misal offline),

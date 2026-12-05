@@ -1,15 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
+import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
 import '../domain/task.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
+import 'tabs.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 
-/// Tab bawah: Hari ini, Mendatang, List.
+/// Lima tab: Hari ini, Kalender, Fokus (tengah), Kebiasaan, Saya.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.store});
   final BeresStore store;
@@ -21,18 +23,39 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0, _prev = 0;
   final _add = TextEditingController();
+  final _timer = FocusTimer();
+
+  @override
+  void initState() {
+    super.initState();
+    _add.addListener(() => setState(() {}));
+    _timer.onDone = (min, task) {
+      widget.store.addFocus(min, taskTitle: task);
+      if (!mounted) return;
+      final size = MediaQuery.sizeOf(context);
+      CelebrationLayer.of(context).burst(Offset(size.width / 2, size.height / 3), big: true);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sesi fokus $min menit selesai. Istirahat sebentar, ya.')));
+    };
+  }
 
   @override
   void dispose() {
     _add.dispose();
+    _timer.dispose();
     super.dispose();
   }
+
+  void _go(int i) => setState(() {
+    _prev = _tab;
+    _tab = i;
+  });
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final copy = BeresCopy.of(k.id);
     final store = widget.store;
+    final preview = _add.text.trim().isEmpty ? const <String>[] : parseQuick(_add.text, DateTime.now()).chips(store.today);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -59,8 +82,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: ValueKey(_tab),
                   child: switch (_tab) {
                     0 => _TodayView(store: store),
-                    1 => _UpcomingView(store: store),
-                    _ => _ListsView(store: store),
+                    1 => CalendarView(store: store),
+                    2 => FocusView(store: store, timer: _timer),
+                    3 => HabitsView(store: store),
+                    _ => MeView(store: store),
                   },
                 ),
               ),
@@ -68,54 +93,82 @@ class _HomeScreenState extends State<HomeScreen> {
             AnimatedSize(
               duration: Motion.fast,
               curve: Motion.emphasized,
+              alignment: Alignment.bottomCenter,
               child: _tab != 0
                   ? const SizedBox(width: double.infinity)
                   : Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
-                        decoration: BoxDecoration(
-                          color: k.surface,
-                          border: Border.all(color: k.line),
-                          borderRadius: BorderRadius.circular(k.controlRadius),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.checkRadius.clamp(0, 14))),
-                              child: Icon(Icons.add_rounded, size: 18, color: k.onStrong),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Pratinjau hasil membaca kalimat: tanggal, jam, ulangi, list.
+                          AnimatedSize(
+                            duration: Motion.fast,
+                            curve: Motion.emphasized,
+                            child: preview.isEmpty
+                                ? const SizedBox(width: double.infinity)
+                                : Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        for (final c in preview)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(color: k.line, borderRadius: BorderRadius.circular(k.controlRadius)),
+                                            child: Text(
+                                              c,
+                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.ink),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
+                            decoration: BoxDecoration(
+                              color: k.surface,
+                              border: Border.all(color: k.line),
+                              borderRadius: BorderRadius.circular(k.controlRadius),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: _add,
-                                textInputAction: TextInputAction.done,
-                                decoration: InputDecoration(
-                                  border: InputBorder.none,
-                                  hintText: copy.addHint,
-                                  hintStyle: TextStyle(color: k.muted, fontSize: 14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.checkRadius.clamp(0, 14))),
+                                  child: Icon(Icons.add_rounded, size: 18, color: k.onStrong),
                                 ),
-                                style: const TextStyle(fontSize: 14),
-                                onSubmitted: (v) {
-                                  if (v.trim().isEmpty) return;
-                                  store.addQuick(v);
-                                  _add.clear();
-                                },
-                              ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _add,
+                                    textInputAction: TextInputAction.done,
+                                    decoration: InputDecoration(
+                                      border: InputBorder.none,
+                                      hintText: copy.addHint,
+                                      hintStyle: TextStyle(color: k.muted, fontSize: 14),
+                                    ),
+                                    style: const TextStyle(fontSize: 14),
+                                    onSubmitted: (v) {
+                                      if (v.trim().isEmpty) return;
+                                      store.addQuick(v);
+                                      _add.clear();
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
             ),
-            _TabBar(
-              index: _tab,
-              onTap: (i) => setState(() {
-                _prev = _tab;
-                _tab = i;
-              }),
+            ListenableBuilder(
+              listenable: _timer,
+              builder: (context, _) => _TabBar(index: _tab, onTap: _go, timerLabel: _timer.active ? _timer.label : null),
             ),
           ],
         ),
@@ -125,64 +178,41 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.index, required this.onTap});
+  const _TabBar({required this.index, required this.onTap, this.timerLabel});
   final int index;
   final ValueChanged<int> onTap;
+  final String? timerLabel;
+
+  static const _items = [
+    ('Hari ini', Icons.wb_sunny_rounded),
+    ('Kalender', Icons.calendar_month_rounded),
+    ('Fokus', Icons.timer_rounded),
+    ('Kebiasaan', Icons.local_fire_department_rounded),
+    ('Saya', Icons.person_rounded),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
-    const labels = ['Hari ini', 'Mendatang', 'List'];
     return Container(
       decoration: BoxDecoration(
         color: k.surface,
         border: Border(top: BorderSide(color: k.line)),
       ),
-      padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.only(top: 6, bottom: 6 + MediaQuery.paddingOf(context).bottom),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          for (final (i, l) in labels.indexed)
-            Semantics(
-              selected: i == index,
-              button: true,
-              child: InkWell(
-                onTap: () => onTap(i),
-                borderRadius: BorderRadius.circular(999),
-                child: AnimatedContainer(
-                  duration: Motion.fast,
-                  curve: Motion.emphasized,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: switch (k.id) {
-                    BeresThemeId.mekar => BoxDecoration(color: i == index ? k.line : k.line.withValues(alpha: 0), borderRadius: BorderRadius.circular(999)),
-                    BeresThemeId.tangguh => BoxDecoration(
-                      border: Border(bottom: BorderSide(color: i == index ? k.primary : k.primary.withValues(alpha: 0), width: 3)),
-                    ),
-                    BeresThemeId.kalem => const BoxDecoration(),
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedDefaultTextStyle(
-                        duration: Motion.fast,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: i == index ? k.ink : k.muted,
-                          fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-                        ),
-                        child: Text(l),
-                      ),
-                      if (k.id == BeresThemeId.kalem)
-                        AnimatedContainer(
-                          duration: Motion.fast,
-                          margin: const EdgeInsets.only(top: 3),
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(color: i == index ? k.primary : Colors.transparent, shape: BoxShape.circle),
-                        ),
-                    ],
-                  ),
+          for (final (i, (label, icon)) in _items.indexed)
+            Expanded(
+              child: Semantics(
+                selected: i == index,
+                button: true,
+                label: i == 2 && timerLabel != null ? 'Fokus, sisa $timerLabel' : label,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: () => onTap(i),
+                  borderRadius: BorderRadius.circular(k.radius),
+                  child: i == 2 ? _center(k, icon) : _item(context, k, i, label, icon),
                 ),
               ),
             ),
@@ -190,9 +220,80 @@ class _TabBar extends StatelessWidget {
       ),
     );
   }
+
+  Widget _item(BuildContext context, BeresTokens k, int i, String label, IconData icon) {
+    final on = i == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.emphasized,
+            width: 52,
+            height: 30,
+            decoration: switch (k.id) {
+              BeresThemeId.mekar => BoxDecoration(color: on ? k.line : k.line.withValues(alpha: 0), borderRadius: BorderRadius.circular(999)),
+              BeresThemeId.tangguh => BoxDecoration(
+                border: Border(top: BorderSide(color: on ? k.primary : k.primary.withValues(alpha: 0), width: 3)),
+              ),
+              BeresThemeId.kalem => BoxDecoration(
+                color: on ? k.primary.withValues(alpha: .14) : k.primary.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            },
+            child: Icon(icon, size: 22, color: on ? (k.isDark ? k.primary : k.strong) : k.muted),
+          ),
+          const SizedBox(height: 2),
+          AnimatedDefaultTextStyle(
+            duration: Motion.fast,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: on ? k.ink : k.muted,
+              fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+            ),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tombol tengah yang menonjol; saat timer jalan menampilkan sisa waktunya.
+  Widget _center(BeresTokens k, IconData icon) {
+    final on = index == 2;
+    return Center(
+      child: AnimatedContainer(
+        duration: Motion.fast,
+        curve: Motion.emphasized,
+        width: timerLabel != null ? 64 : 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: k.strong,
+          borderRadius: BorderRadius.circular(k.pill ? 999 : k.radius + 4),
+          boxShadow: [
+            BoxShadow(
+              color: k.strong.withValues(alpha: on ? .45 : .25),
+              blurRadius: on ? 16 : 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: timerLabel != null
+            ? Text(
+                timerLabel!,
+                style: TextStyle(color: k.onStrong, fontWeight: FontWeight.w800, fontSize: 13, fontFeatures: const [FontFeature.tabularFigures()]),
+              )
+            : Icon(icon, color: k.onStrong, size: 26),
+      ),
+    );
+  }
 }
 
-Future<void> _editName(BuildContext context, BeresStore store) async {
+Future<void> editName(BuildContext context, BeresStore store) async {
   final k = BeresTokens.of(context);
   final c = TextEditingController(text: store.userName);
   void save(BuildContext ctx) {
@@ -206,25 +307,28 @@ Future<void> _editName(BuildContext context, BeresStore store) async {
     backgroundColor: k.surface,
     builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => save(ctx),
-          decoration: const InputDecoration(labelText: 'Nama kamu', hintText: 'Misal: Salsa Nabila'),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: k.strong, foregroundColor: k.onStrong),
-            onPressed: () => save(ctx),
-            child: const Text('Simpan'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: c,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => save(ctx),
+            decoration: const InputDecoration(labelText: 'Nama kamu', hintText: 'Misal: Salsa Nabila'),
           ),
-        ),
-      ]),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: k.strong, foregroundColor: k.onStrong),
+              onPressed: () => save(ctx),
+              child: const Text('Simpan'),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -253,7 +357,7 @@ class _TodayView extends StatelessWidget {
           button: true,
           hint: 'Ganti nama',
           child: GestureDetector(
-            onTap: () => _editName(context, store),
+            onTap: () => editName(context, store),
             child: Text(store.greeting.replaceFirst(', ', ',\n'), style: k.display.copyWith(color: k.ink, height: 1.08)),
           ),
         ),
@@ -261,7 +365,7 @@ class _TodayView extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: () => _editName(context, store),
+              onPressed: () => editName(context, store),
               style: TextButton.styleFrom(
                 foregroundColor: k.isDark ? k.primary : k.strong,
                 padding: EdgeInsets.zero,
@@ -291,90 +395,56 @@ class _TodayView extends StatelessWidget {
   }
 }
 
-class _UpcomingView extends StatelessWidget {
-  const _UpcomingView({required this.store});
+/// Semua list dengan jumlah tugas yang belum selesai (di tab Saya).
+class ListsCard extends StatelessWidget {
+  const ListsCard({super.key, required this.store});
   final BeresStore store;
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
-    final days = store.upcoming;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-      children: [
-        Text('Mendatang', style: k.display.copyWith(color: k.ink)),
-        const SizedBox(height: 16),
-        if (days.isEmpty) Text('Tujuh hari ke depan masih kosong.', style: TextStyle(color: k.muted)),
-        for (final e in days.entries) ...[
-          SectionLabel(formatTanggal(e.key)),
-          for (final t in e.value)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: TaskTile(store: store, task: t),
-            ),
-          const SizedBox(height: 10),
-        ],
-      ],
-    );
-  }
-}
-
-class _ListsView extends StatelessWidget {
-  const _ListsView({required this.store});
-  final BeresStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-      children: [
-        Text('List', style: k.display.copyWith(color: k.ink)),
-        const SizedBox(height: 16),
-        BeresCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final (i, l) in store.lists.indexed)
-                InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => _ListTasksScreen(store: store, list: l),
-                    ),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                    decoration: BoxDecoration(
-                      border: i == 0 ? null : Border(top: BorderSide(color: k.line)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: ListDot(
-                            color: k.listColor(l.color),
-                            name: l.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Text(
-                          '${store.tasksIn(l.id).where((t) => !t.done).length}',
-                          style: TextStyle(color: k.muted, fontFeatures: const [FontFeature.tabularFigures()]),
-                        ),
-                        Icon(Icons.chevron_right_rounded, color: k.muted),
-                      ],
-                    ),
-                  ),
+    return BeresCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final (i, l) in store.lists.indexed)
+            InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ListTasksScreen(store: store, list: l),
                 ),
-            ],
-          ),
-        ),
-      ],
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : Border(top: BorderSide(color: k.line)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListDot(
+                        color: k.listColor(l.color),
+                        name: l.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(
+                      '${store.tasksIn(l.id).where((t) => !t.done).length}',
+                      style: TextStyle(color: k.muted, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: k.muted),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
-class _ListTasksScreen extends StatelessWidget {
-  const _ListTasksScreen({required this.store, required this.list});
+class ListTasksScreen extends StatelessWidget {
+  const ListTasksScreen({super.key, required this.store, required this.list});
   final BeresStore store;
   final TaskList list;
 
@@ -488,6 +558,7 @@ class TaskTile extends StatelessWidget {
                             ),
                           if (t.dueMinutes != null) Text(formatJam(t.dueMinutes!), style: meta),
                           if (t.subtasks.isNotEmpty) Text('${t.stepsDone} dari ${t.subtasks.length} ${itemWords(t).item}', style: meta),
+                          if (isShopping(t) && shoppingTotal(t) > 0) Text(rupiah(shoppingTotal(t)), style: meta),
                           if (t.repeat.repeats && t.subtasks.isEmpty) Icon(Icons.repeat_rounded, size: 13, color: k.muted, semanticLabel: t.repeat.describe()),
                         ],
                       ),

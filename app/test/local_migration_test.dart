@@ -17,7 +17,12 @@ void main() {
   test('data lama tanpa id tetap: Alya jadi Malik, Miqdad ditambah, isian pengguna tetap', () async {
     final old = [
       Task(id: 'a', listId: 'keluarga', title: 'Jemput Alya les piano'),
-      Task(id: 'b', listId: 'rumah', title: 'Belanja mingguan', subtasks: [Subtask(id: 's', title: 'Gula')]),
+      Task(
+        id: 'b',
+        listId: 'rumah',
+        title: 'Belanja mingguan',
+        subtasks: [Subtask(id: 's', title: 'Gula')],
+      ),
     ];
     await prefs.setString('tasks_v1', jsonEncode([for (final t in old) taskToJson(t)]));
     await prefs.setString('seed_v', '2');

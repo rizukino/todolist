@@ -116,15 +116,16 @@ h1,h2{font-family:var(--f-display);font-weight:600;letter-spacing:-.01em;text-wr
       <div class="panel">
         <span class="eyebrow">Panel demo</span>
         <h1>Coba Beres di HP, lalu buka versi webnya</h1>
-        <p>Layar di kiri menjalankan Beres yang asli: centang tugas, tambah tugas, ganti tema. Pilih HP di bawah untuk melihat ukurannya. Tugas yang kamu buat juga muncul di <b>Versi Web</b>.</p>
+        <p>Layar di kiri menjalankan Beres yang asli: centang tugas, tambah tugas, ganti tema. Pilih HP di bawah untuk melihat ukurannya. Tugas, kebiasaan, dan sesi fokusmu juga muncul di <b>Versi Web</b>.</p>
         <div class="devs" id="devs" role="radiogroup" aria-label="Pilih HP"></div>
         <div class="card">
           <h2>Yang bisa dicoba</h2>
           <ol>
             <li>Pilih tema, isi nama, lalu tekan <b>Lanjut</b>.</li>
-            <li>Centang tugas untuk melihat selebrasi tiap tema.</li>
-            <li>Buka <b>Kirim laporan bulanan</b>, ubah prioritas dan pengulangannya.</li>
-            <li>Pindah ke tab <b>Mendatang</b> dan <b>List</b>.</li>
+            <li>Di kolom tambah, ketik <b>bayar listrik tiap tgl 20 jam 7 malam #rumah</b>. Tanggal, jam, dan pengulangannya terbaca sendiri.</li>
+            <li>Buka <b>Belanja mingguan</b>: harga tiap barang, total, dan sisa budget.</li>
+            <li>Tekan tombol bulat di tengah untuk <b>Fokus</b>, lalu centang kebiasaan di tab <b>Kebiasaan</b>.</li>
+            <li>Lihat libur nasional di <b>Kalender</b> dan ringkasan mingguan di <b>Saya</b>.</li>
           </ol>
         </div>
         <button class="link-btn" id="reset" type="button">Ulangi demo dari awal</button>
@@ -232,10 +233,10 @@ addEventListener('hashchange', () => setView(location.hash.slice(1), false));
 /* Aplikasi menulis ke penyimpanan yang sama: warna ikut berubah, tampilan lain ditandai perlu dimuat ulang. */
 addEventListener('storage', e => {
   if (e.key === 'theme' || e.key === 'onboarded') recolor();
-  if (e.key === 'tasks_v1' || e.key === 'name' || e.key === 'theme') dirty[view === 'hp' ? 'web' : 'hp'] = true;
+  if (['tasks_v1', 'name', 'theme', 'habits_v1', 'focus_v1'].includes(e.key)) dirty[view === 'hp' ? 'web' : 'hp'] = true;
 });
 $('#reset').addEventListener('click', () => {
-  try { for (const k of ['tasks_v1', 'theme', 'onboarded', 'name', 'seed_v', 'seed_snapshot']) localStorage.removeItem(k); } catch (e) {}
+  try { for (const k of ['tasks_v1', 'theme', 'onboarded', 'name', 'seed_v', 'seed_snapshot', 'habits_v1', 'focus_v1']) localStorage.removeItem(k); } catch (e) {}
   recolor(); load($('#appHp')); dirty.web = true;
 });
 

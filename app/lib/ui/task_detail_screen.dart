@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/repository.dart';
 import '../data/store.dart';
+import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
 import '../domain/task.dart';
 import '../theme/beres_theme.dart';
@@ -220,6 +221,18 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                                   style: TextStyle(fontSize: 14, color: s.done ? k.muted : k.ink, decoration: s.done ? TextDecoration.lineThrough : null),
                                 ),
                               ),
+                              if (isShopping(t))
+                                TextButton(
+                                  onPressed: () => _askAmount(context, s.title, s.price, (v) {
+                                    s.price = v;
+                                    _save();
+                                  }),
+                                  style: TextButton.styleFrom(foregroundColor: s.price == null ? k.muted : k.ink, minimumSize: const Size(44, 40)),
+                                  child: Text(
+                                    s.price == null ? '+ harga' : rupiah(s.price!),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                                  ),
+                                ),
                               IconButton(
                                 icon: Icon(Icons.close_rounded, size: 18, color: k.muted),
                                 tooltip: 'Hapus ${itemWords(t).item}',
@@ -246,12 +259,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                                 style: const TextStyle(fontSize: 14),
                                 decoration: InputDecoration(
                                   border: InputBorder.none,
-                                  hintText: 'Tambah ${itemWords(t).item}',
+                                  hintText: isShopping(t) ? 'Tambah barang, misal: Gula 1 kg 18rb' : 'Tambah ${itemWords(t).item}',
                                   hintStyle: TextStyle(color: k.muted),
                                 ),
                                 onSubmitted: (v) {
                                   if (v.trim().isEmpty) return;
-                                  t.subtasks.add(Subtask(id: newId(), title: v.trim()));
+                                  final (name, price) = isShopping(t) ? splitPrice(v) : (v.trim(), null);
+                                  t.subtasks.add(Subtask(id: newId(), title: name, price: price));
                                   _step.clear();
                                   _save();
                                 },
@@ -263,6 +277,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     ],
                   ),
                 ),
+                if (isShopping(t))
+                  _ShoppingTotal(
+                    task: t,
+                    onBudget: () => _askAmount(context, 'Budget belanja', t.budget, (v) {
+                      t.budget = v;
+                      _save();
+                    }),
+                  ),
                 const SizedBox(height: 18),
                 const SectionLabel('Catatan'),
                 BeresCard(
@@ -329,6 +351,111 @@ class _Prop extends StatelessWidget {
               child: valueWidget ?? Text(value!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             ),
             Icon(Icons.chevron_right_rounded, size: 20, color: k.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Isi angka rupiah lewat dialog. Kosongkan untuk menghapus.
+Future<void> _askAmount(BuildContext context, String title, int? current, ValueChanged<int?> onSave) async {
+  final k = BeresTokens.of(context);
+  final c = TextEditingController(text: current?.toString() ?? '');
+  void save(BuildContext ctx) {
+    final digits = c.text.replaceAll(RegExp(r'[^0-9]'), '');
+    onSave(digits.isEmpty ? null : int.parse(digits));
+    Navigator.pop(ctx);
+  }
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: k.surface,
+      title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        onSubmitted: (_) => save(ctx),
+        decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text('Batal', style: TextStyle(color: k.muted)),
+        ),
+        TextButton(
+          onPressed: () => save(ctx),
+          child: Text(
+            'Simpan',
+            style: TextStyle(color: k.isDark ? k.primary : k.strong, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Total belanja dan sisa budget, dengan bar yang terisi.
+class _ShoppingTotal extends StatelessWidget {
+  const _ShoppingTotal({required this.task, required this.onBudget});
+  final Task task;
+  final VoidCallback onBudget;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context), total = shoppingTotal(task), budget = task.budget;
+    final over = budget != null && total > budget;
+    final fill = budget == null || budget == 0 ? 0.0 : (total / budget).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: BeresCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Total', style: TextStyle(fontSize: 12, color: k.muted)),
+                      Text(
+                        rupiah(total),
+                        style: k.display.copyWith(fontSize: 24, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: onBudget,
+                  style: TextButton.styleFrom(foregroundColor: k.isDark ? k.primary : k.strong),
+                  child: Text(budget == null ? '+ Atur budget' : 'Budget ${rupiah(budget)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            if (budget != null) ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: fill),
+                    duration: const Duration(milliseconds: 500),
+                    curve: Motion.emphasized,
+                    builder: (_, v, _) => LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: k.line, color: over ? k.late : k.primary),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                over ? 'Lewat ${rupiah(total - budget)} dari budget' : 'Sisa ${rupiah(budget - total)}',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: over ? k.late : k.muted),
+              ),
+            ],
           ],
         ),
       ),

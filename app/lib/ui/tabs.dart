@@ -1,0 +1,880 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/store.dart';
+import '../domain/habit.dart';
+import '../domain/holidays.dart';
+import '../domain/recurrence.dart';
+import '../theme/beres_theme.dart';
+import 'celebration.dart';
+import 'home_screen.dart';
+import 'widgets.dart';
+
+TextStyle _title(BeresTokens k) => k.display.copyWith(color: k.ink, height: 1.08);
+Color _strongText(BeresTokens k) => k.isDark ? k.primary : k.strong;
+
+/// Kotak angka ringkas (statistik).
+class _Stat extends StatelessWidget {
+  const _Stat(this.value, this.label);
+  final String value, label;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    return Expanded(
+      child: BeresCard(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: k.display.copyWith(fontSize: 26, color: k.ink)),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 12, color: k.muted, height: 1.25)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// Kalender
+// ======================================================================
+
+class CalendarView extends StatefulWidget {
+  const CalendarView({super.key, required this.store});
+  final BeresStore store;
+
+  @override
+  State<CalendarView> createState() => _CalendarViewState();
+}
+
+class _CalendarViewState extends State<CalendarView> {
+  late DateTime _month = DateTime(widget.store.today.year, widget.store.today.month);
+  late DateTime _day = widget.store.today;
+
+  void _shift(int m) => setState(() => _month = DateTime(_month.year, _month.month + m));
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context), store = widget.store, today = store.today;
+    final first = _month, lead = first.weekday - 1, days = DateTime(first.year, first.month + 1, 0).day;
+    final holiday = holidayOn(_day);
+    final tasks = store.tasksOn(_day);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('${bulanNama[_month.month - 1]} ${_month.year}', style: _title(k))),
+            IconButton(tooltip: 'Bulan sebelumnya', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left_rounded)),
+            IconButton(tooltip: 'Bulan berikutnya', onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right_rounded)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        BeresCard(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+          child: AnimatedSwitcher(
+            duration: Motion.fast,
+            switchInCurve: Motion.emphasized,
+            transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+            child: Column(
+              key: ValueKey(_month),
+              children: [
+                Row(
+                  children: [
+                    for (final h in const ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'])
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            h,
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: k.muted),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                GridView.count(
+                  crossAxisCount: 7,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  childAspectRatio: .92,
+                  children: [
+                    for (var i = 0; i < lead; i++) const SizedBox(),
+                    for (var d = 1; d <= days; d++) _dayCell(k, DateTime(first.year, first.month, d), today),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text(formatTanggal(_day), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            ),
+            TextButton.icon(
+              onPressed: () => _add(context),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Tambah'),
+              style: TextButton.styleFrom(foregroundColor: _strongText(k)),
+            ),
+          ],
+        ),
+        if (holiday != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              holiday.$2 ? 'Cuti bersama: ${holiday.$1}' : 'Libur nasional: ${holiday.$1}',
+              style: TextStyle(color: k.late, fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+        if (tasks.isEmpty) Text('Belum ada tugas di tanggal ini.', style: TextStyle(color: k.muted)),
+        for (final t in tasks)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: TaskTile(store: store, task: t),
+          ),
+      ],
+    );
+  }
+
+  Widget _dayCell(BeresTokens k, DateTime d, DateTime today) {
+    final sel = d == _day, isToday = d == today, hol = holidayOn(d), dot = widget.store.hasOpenTasksOn(d);
+    final color = sel ? k.onStrong : (hol != null || d.weekday == 7 ? k.late : k.ink);
+    return Semantics(
+      button: true,
+      selected: sel,
+      label: '${formatTanggal(d)}${hol != null ? ', ${hol.$1}' : ''}${dot ? ', ada tugas' : ''}',
+      child: GestureDetector(
+        onTap: () => setState(() => _day = d),
+        child: Center(
+          child: AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.emphasized,
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: sel ? k.strong : Colors.transparent,
+              shape: k.pill ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: k.pill ? null : BorderRadius.circular(k.checkRadius),
+              border: isToday && !sel ? Border.all(color: k.primary, width: 1.5) : null,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${d.day}',
+                  style: TextStyle(fontSize: 14, fontWeight: isToday || sel ? FontWeight.w700 : FontWeight.w500, color: color),
+                ),
+                Container(
+                  width: 4,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 2),
+                  decoration: BoxDecoration(color: dot ? (sel ? k.onStrong : k.primary) : Colors.transparent, shape: BoxShape.circle),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context) async {
+    final c = TextEditingController();
+    final k = BeresTokens.of(context);
+    void save(BuildContext ctx) {
+      if (c.text.trim().isNotEmpty) widget.store.addQuick(c.text, day: _day);
+      Navigator.pop(ctx);
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: k.surface,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tugas untuk ${formatTanggal(_day)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextField(
+              controller: c,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => save(ctx),
+              decoration: const InputDecoration(hintText: 'Misal: rapat vendor jam 10'),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: k.strong, foregroundColor: k.onStrong),
+                onPressed: () => save(ctx),
+                child: const Text('Simpan'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// Fokus (Pomodoro)
+// ======================================================================
+
+/// Timer fokus hidup di HomeScreen, supaya tetap jalan saat pindah tab.
+class FocusTimer extends ChangeNotifier {
+  int minutes = 25;
+  String? taskTitle;
+  DateTime? _endsAt;
+  Duration? _pausedLeft;
+  Timer? _tick;
+  void Function(int minutes, String? task)? onDone;
+
+  bool get running => _endsAt != null;
+  bool get paused => _pausedLeft != null;
+  bool get active => running || paused;
+
+  Duration get left {
+    if (_pausedLeft != null) return _pausedLeft!;
+    if (_endsAt == null) return Duration(minutes: minutes);
+    final d = _endsAt!.difference(DateTime.now());
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  double get progress => 1 - left.inMilliseconds / Duration(minutes: minutes).inMilliseconds;
+
+  String get label {
+    final s = left.inSeconds;
+    return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  void setTask(String? t) {
+    taskTitle = t;
+    notifyListeners();
+  }
+
+  void setMinutes(int m) {
+    if (active) return;
+    minutes = m;
+    notifyListeners();
+  }
+
+  void start() {
+    _endsAt = DateTime.now().add(_pausedLeft ?? Duration(minutes: minutes));
+    _pausedLeft = null;
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (left == Duration.zero) {
+        _finish();
+      } else {
+        notifyListeners();
+      }
+    });
+    notifyListeners();
+  }
+
+  void pause() {
+    _pausedLeft = left;
+    _endsAt = null;
+    _tick?.cancel();
+    notifyListeners();
+  }
+
+  void stop() {
+    _endsAt = null;
+    _pausedLeft = null;
+    _tick?.cancel();
+    notifyListeners();
+  }
+
+  void _finish() {
+    stop();
+    onDone?.call(minutes, taskTitle);
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+}
+
+class FocusView extends StatelessWidget {
+  const FocusView({super.key, required this.store, required this.timer});
+  final BeresStore store;
+  final FocusTimer timer;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    return ListenableBuilder(
+      listenable: timer,
+      builder: (context, _) {
+        final today = store.today;
+        final sessions = store.focus.where((f) => dateOnly(f.end) == today).toList().reversed.toList();
+        final open = store.openTasks.take(12).toList();
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+          children: [
+            Text('Fokus', style: _title(k)),
+            const SizedBox(height: 4),
+            Text('Satu tugas, satu sesi. Ponsel boleh ditaruh dulu.', style: TextStyle(color: k.muted)),
+            const SizedBox(height: 18),
+            Center(
+              child: SizedBox(
+                width: 230,
+                height: 230,
+                child: CustomPaint(
+                  painter: _RingPainter(progress: timer.active ? timer.progress : 0, track: k.line, fill: k.primary, head: k.accent),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          timer.label,
+                          style: k.display.copyWith(fontSize: 52, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                        Text(timer.running ? 'Sedang fokus' : (timer.paused ? 'Dijeda' : 'Siap mulai'), style: TextStyle(color: k.muted, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            AnimatedOpacity(
+              duration: Motion.fast,
+              opacity: timer.active ? .45 : 1,
+              child: IgnorePointer(
+                ignoring: timer.active,
+                child: Segmented<int>(
+                  values: const [15, 25, 50],
+                  labels: const ['15 menit', '25 menit', '50 menit'],
+                  selected: timer.minutes,
+                  onChanged: timer.setMinutes,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            BeresCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String?>(
+                  isExpanded: true,
+                  value: open.any((t) => t.title == timer.taskTitle) ? timer.taskTitle : null,
+                  hint: Text('Pilih tugas (opsional)', style: TextStyle(color: k.muted)),
+                  dropdownColor: k.surface,
+                  items: [
+                    const DropdownMenuItem<String?>(value: null, child: Text('Tanpa tugas')),
+                    for (final t in open)
+                      DropdownMenuItem<String?>(
+                        value: t.title,
+                        child: Text(t.title, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: timer.active ? null : timer.setTask,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (timer.active) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: k.ink,
+                        side: BorderSide(color: k.line),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                      ),
+                      onPressed: timer.stop,
+                      child: const Text('Berhenti', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: k.strong,
+                      foregroundColor: k.onStrong,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                    ),
+                    onPressed: timer.running ? timer.pause : timer.start,
+                    child: Text(
+                      timer.running ? 'Jeda' : (timer.paused ? 'Lanjut' : 'Mulai fokus'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            SectionLabel('Hari ini', trailing: '${store.focusMinutesOn(today)} menit'),
+            if (sessions.isEmpty) Text('Belum ada sesi fokus hari ini.', style: TextStyle(color: k.muted)),
+            for (final f in sessions)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: BeresCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  child: Row(
+                    children: [
+                      Icon(Icons.timer_rounded, size: 18, color: k.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(f.taskTitle ?? 'Sesi fokus', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                      Text('${f.minutes} menit · ${formatJam(f.end.hour * 60 + f.end.minute)}', style: TextStyle(color: k.muted, fontSize: 13)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.progress, required this.track, required this.fill, required this.head});
+  final double progress;
+  final Color track, fill, head;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final r = s.width / 2 - 8, cen = s.center(Offset.zero);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..strokeCap = StrokeCap.round;
+    c.drawCircle(cen, r, p..color = track);
+    if (progress > 0) {
+      c.drawArc(Rect.fromCircle(center: cen, radius: r), -pi / 2, 2 * pi * progress, false, p..color = fill);
+      final a = -pi / 2 + 2 * pi * progress;
+      c.drawCircle(Offset(cen.dx + r * cos(a), cen.dy + r * sin(a)), 8, Paint()..color = head);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.progress != progress || o.fill != fill || o.track != track;
+}
+
+// ======================================================================
+// Kebiasaan
+// ======================================================================
+
+const habitIcons = [
+  Icons.water_drop_rounded,
+  Icons.fitness_center_rounded,
+  Icons.menu_book_rounded,
+  Icons.bedtime_rounded,
+  Icons.self_improvement_rounded,
+  Icons.directions_walk_rounded,
+];
+const _habitPresets = [
+  ('Minum 8 gelas air', 0),
+  ('Olahraga 30 menit', 1),
+  ('Baca 10 halaman', 2),
+  ('Ngaji 1 halaman', 4),
+  ('Jalan 5.000 langkah', 5),
+  ('Tidur sebelum jam 11', 3),
+];
+const _hariSingkat = ['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg'];
+
+class HabitsView extends StatelessWidget {
+  const HabitsView({super.key, required this.store});
+  final BeresStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context), today = store.today;
+    final doneToday = store.habits.where((h) => h.doneOn(today)).length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      children: [
+        Text('Kebiasaan', style: _title(k)),
+        const SizedBox(height: 4),
+        Text(
+          store.habits.isEmpty ? 'Mulai dari satu kebiasaan kecil.' : '$doneToday dari ${store.habits.length} sudah hari ini.',
+          style: TextStyle(color: k.muted),
+        ),
+        const SizedBox(height: 16),
+        for (final h in store.habits)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _HabitCard(store: store, habit: h),
+          ),
+        const SizedBox(height: 4),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _strongText(k),
+            side: BorderSide(color: k.line),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+          ),
+          onPressed: () => _addHabit(context, store),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Tambah kebiasaan', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      ],
+    );
+  }
+}
+
+class _HabitCard extends StatelessWidget {
+  const _HabitCard({required this.store, required this.habit});
+  final BeresStore store;
+  final Habit habit;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context), today = store.today, h = habit, streak = h.streak(today);
+    return BeresCard(
+      padding: const EdgeInsets.fromLTRB(4, 6, 12, 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(k.radius),
+        onTap: () => _habitDetail(context, store, h),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                BeresCheck(
+                  value: h.doneOn(today),
+                  label: h.name,
+                  onChanged: (pos) {
+                    final was = h.doneOn(today);
+                    store.toggleHabit(h.id);
+                    if (!was) CelebrationLayer.of(context).burst(pos, small: true);
+                  },
+                ),
+                Icon(habitIcons[h.icon % habitIcons.length], size: 18, color: k.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(h.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                ),
+                if (streak > 0) ...[
+                  Icon(Icons.local_fire_department_rounded, size: 18, color: k.accent),
+                  Text(
+                    ' $streak hari',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: k.ink, fontSize: 13),
+                  ),
+                ],
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Row(
+                children: [
+                  for (final d in store.last7)
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => store.toggleHabit(h.id, d),
+                        child: Column(
+                          children: [
+                            Text(
+                              _hariSingkat[d.weekday - 1],
+                              style: TextStyle(fontSize: 10.5, color: k.muted, fontWeight: d == today ? FontWeight.w800 : FontWeight.w500),
+                            ),
+                            const SizedBox(height: 3),
+                            AnimatedContainer(
+                              duration: Motion.fast,
+                              curve: Motion.emphasized,
+                              height: 8,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(color: h.doneOn(d) ? k.primary : k.line, borderRadius: BorderRadius.circular(4)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _habitDetail(BuildContext context, BeresStore store, Habit h) async {
+  final k = BeresTokens.of(context), today = store.today;
+  // 12 minggu terakhir, kolom = minggu, baris = Senin..Minggu.
+  final start = today.subtract(Duration(days: 7 * 11 + today.weekday - 1));
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: k.surface,
+    builder: (ctx) => ListenableBuilder(
+      listenable: store,
+      builder: (ctx, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(h.name, style: k.display.copyWith(fontSize: 26, color: k.ink)),
+            const SizedBox(height: 4),
+            Text('Beruntun ${h.streak(today)} hari · terbaik ${h.bestStreak()} hari · total ${h.done.length} kali', style: TextStyle(color: k.muted)),
+            const SizedBox(height: 16),
+            AspectRatio(
+              aspectRatio: 12 / 7,
+              child: Row(
+                children: [
+                  for (var w = 0; w < 12; w++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          for (var d = 0; d < 7; d++)
+                            Expanded(
+                              child: Builder(
+                                builder: (_) {
+                                  final day = DateTime(start.year, start.month, start.day + w * 7 + d);
+                                  final future = day.isAfter(today);
+                                  return Container(
+                                    margin: const EdgeInsets.all(1.5),
+                                    decoration: BoxDecoration(
+                                      color: future ? Colors.transparent : (h.doneOn(day) ? k.primary : k.line),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('12 minggu terakhir. Kotak berwarna = dilakukan.', style: TextStyle(fontSize: 12, color: k.muted)),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: k.late, padding: EdgeInsets.zero),
+              onPressed: () {
+                store.removeHabit(h.id);
+                Navigator.pop(ctx);
+              },
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: const Text('Hapus kebiasaan'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _addHabit(BuildContext context, BeresStore store) async {
+  final k = BeresTokens.of(context);
+  final c = TextEditingController();
+  var icon = 0;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: k.surface,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        void save() {
+          if (c.text.trim().isNotEmpty) store.addHabit(c.text, icon);
+          Navigator.pop(ctx);
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Kebiasaan baru', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final (name, ic) in _habitPresets)
+                    ToggleChip(
+                      label: name,
+                      on: c.text == name,
+                      onTap: () => set(() {
+                        c.text = name;
+                        icon = ic;
+                      }),
+                    ),
+                ],
+              ),
+              TextField(
+                controller: c,
+                onChanged: (_) => set(() {}),
+                onSubmitted: (_) => save(),
+                decoration: const InputDecoration(hintText: 'Atau tulis sendiri'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (final (i, ic) in habitIcons.indexed)
+                    IconButton(
+                      tooltip: 'Ikon ${i + 1}',
+                      isSelected: icon == i,
+                      onPressed: () => set(() => icon = i),
+                      icon: Icon(ic, color: icon == i ? k.onStrong : k.muted),
+                      style: IconButton.styleFrom(backgroundColor: icon == i ? k.strong : Colors.transparent),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: k.strong, foregroundColor: k.onStrong),
+                  onPressed: save,
+                  child: const Text('Simpan'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+// ======================================================================
+// Saya
+// ======================================================================
+
+class MeView extends StatelessWidget {
+  const MeView({super.key, required this.store});
+  final BeresStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final week = store.last7;
+    final doneWeek = week.fold(0, (a, d) => a + store.doneOn(d));
+    final focusWeek = week.fold(0, (a, d) => a + store.focusMinutesOn(d));
+    final best = store.habits.fold(0, (a, h) => max(a, h.streak(store.today)));
+    final counts = [for (final d in week) store.doneOn(d)];
+    final top = max(1, counts.fold(0, max));
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      children: [
+        GestureDetector(
+          onTap: () => editName(context, store),
+          child: Text(store.userName.trim().isEmpty ? 'Saya' : store.userName.trim(), style: _title(k)),
+        ),
+        const SizedBox(height: 4),
+        Text('Ringkasan 7 hari terakhir', style: TextStyle(color: k.muted)),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            _Stat('$doneWeek', 'tugas beres'),
+            const SizedBox(width: 8),
+            _Stat(focusWeek >= 60 ? '${(focusWeek / 60).toStringAsFixed(1).replaceAll('.', ',')} j' : '$focusWeek m', 'waktu fokus'),
+            const SizedBox(width: 8),
+            _Stat('$best', 'hari beruntun terbaik'),
+          ],
+        ),
+        const SizedBox(height: 10),
+        BeresCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Tugas beres per hari', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 96,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (i, d) in week.indexed)
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              '${counts[i]}',
+                              style: TextStyle(fontSize: 11, color: k.muted, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 3),
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: counts[i] / top),
+                              duration: const Duration(milliseconds: 600),
+                              curve: Motion.emphasized,
+                              builder: (_, v, _) => Container(
+                                height: max(4, 56 * v),
+                                margin: const EdgeInsets.symmetric(horizontal: 7),
+                                decoration: BoxDecoration(
+                                  color: d == store.today ? k.primary : k.primary.withValues(alpha: .35),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(_hariSingkat[d.weekday - 1], style: TextStyle(fontSize: 11, color: k.muted)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const SectionLabel('List'),
+        ListsCard(store: store),
+        const SizedBox(height: 20),
+        const SectionLabel('Pengaturan'),
+        BeresCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.badge_rounded, color: k.muted),
+                title: const Text('Nama', style: TextStyle(fontWeight: FontWeight.w600)),
+                trailing: Text(store.userName.trim().isEmpty ? 'Belum diisi' : store.userName.trim(), style: TextStyle(color: k.muted)),
+                onTap: () => editName(context, store),
+              ),
+              Divider(height: 1, color: k.line),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Tema', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Segmented<BeresThemeId>(
+                      values: BeresThemeId.values,
+                      labels: [for (final t in BeresThemeId.values) t.label],
+                      selected: store.theme,
+                      onChanged: (t) {
+                        CelebrationLayer.of(context).clear();
+                        store.setTheme(t);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

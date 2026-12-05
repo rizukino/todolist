@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'dart:convert';
+
+import '../domain/habit.dart';
+import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
 import '../domain/task.dart';
 import '../theme/beres_theme.dart';
@@ -21,6 +25,8 @@ class BeresStore extends ChangeNotifier {
   bool loaded = false;
   List<TaskList> lists = [];
   final List<Task> _tasks = [];
+  final List<Habit> habits = [];
+  final List<FocusSession> focus = [];
 
   /// Task berulang yang dicentang -> id kejadian berikutnya yang dibuat, supaya bisa dibatalkan.
   final Map<String, String> _spawned = {};
@@ -116,8 +122,20 @@ class BeresStore extends ChangeNotifier {
     return todays.isNotEmpty && todays.every((x) => x.done);
   }
 
-  Task addQuick(String title) {
-    final t = Task(id: newId(), listId: inbox.id, title: title.trim(), dueDate: today, sortOrder: _tasks.length);
+  /// Tambah cepat dari satu kalimat: "bayar listrik tiap tgl 20 jam 7 malam #rumah".
+  Task addQuick(String text, {DateTime? day}) {
+    final p = parseQuick(text, _clock());
+    final list = p.listName == null ? null : lists.where((l) => l.name.toLowerCase() == p.listName!.toLowerCase()).firstOrNull;
+    final t = Task(
+      id: newId(),
+      listId: (list ?? inbox).id,
+      title: p.title.isEmpty ? text.trim() : p.title,
+      dueDate: p.dueDate ?? (day == null ? today : dateOnly(day)),
+      dueMinutes: p.minutes,
+      repeat: p.repeat,
+      priority: p.priority ?? Priority.medium,
+      sortOrder: _tasks.length,
+    );
     _tasks.add(t);
     repo.upsert(t);
     notifyListeners();
@@ -147,6 +165,81 @@ class BeresStore extends ChangeNotifier {
   void _remove(String id) {
     _tasks.removeWhere((t) => t.id == id);
     repo.delete(id);
+    notifyListeners();
+  }
+
+  // ---------- Kalender & statistik ----------
+
+  /// Semua tugas yang jatuh tempo pada [day] (belum atau sudah selesai).
+  List<Task> tasksOn(DateTime day) => sortForToday(_tasks.where((t) => t.dueDate != null && dateOnly(t.dueDate!) == dateOnly(day)), dateOnly(day));
+
+  bool hasOpenTasksOn(DateTime day) => _tasks.any((t) => !t.done && t.dueDate != null && dateOnly(t.dueDate!) == dateOnly(day));
+
+  int doneOn(DateTime day) => _tasks.where((t) => t.completedAt != null && dateOnly(t.completedAt!) == dateOnly(day)).length;
+
+  int focusMinutesOn(DateTime day) => focus.where((f) => dateOnly(f.end) == dateOnly(day)).fold(0, (a, f) => a + f.minutes);
+
+  /// 7 hari terakhir sampai hari ini, paling lama dulu.
+  List<DateTime> get last7 => [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];
+
+  List<Task> get openTasks => sortForToday(_tasks.where((t) => !t.done), today);
+
+  // ---------- Kebiasaan ----------
+
+  /// Dipanggil sekali saat aplikasi dibuka, dengan isi yang tersimpan (null = belum pernah).
+  void loadExtras({String? habitsJson, String? focusJson}) {
+    habits.clear();
+    if (habitsJson == null) {
+      habits.addAll(_sampleHabits());
+      _saveHabits();
+    } else {
+      habits.addAll([for (final m in jsonDecode(habitsJson) as List) Habit.fromJson(m as Map<String, dynamic>)]);
+    }
+    focus
+      ..clear()
+      ..addAll([
+        if (focusJson != null)
+          for (final m in jsonDecode(focusJson) as List) FocusSession.fromJson(m as Map<String, dynamic>),
+      ]);
+  }
+
+  List<Habit> _sampleHabits() {
+    final d = today;
+    Set<DateTime> days(List<int> back) => {for (final b in back) d.subtract(Duration(days: b))};
+    return [
+      Habit(id: newId(), name: 'Minum 8 gelas air', icon: 0, done: days([1, 2, 3, 4, 5, 6, 8, 9])),
+      Habit(id: newId(), name: 'Olahraga 30 menit', icon: 1, done: days([1, 3, 5, 8])),
+      Habit(id: newId(), name: 'Baca 10 halaman', icon: 2, done: days([0, 1, 2])),
+      Habit(id: newId(), name: 'Tidur sebelum jam 11', icon: 3, done: days([2, 3])),
+    ];
+  }
+
+  void _saveHabits() => persist?.call('habits_v1', jsonEncode([for (final h in habits) h.toJson()]));
+
+  void toggleHabit(String id, [DateTime? day]) {
+    final h = habits.firstWhere((h) => h.id == id), d = dateOnly(day ?? today);
+    h.done.contains(d) ? h.done.remove(d) : h.done.add(d);
+    _saveHabits();
+    notifyListeners();
+  }
+
+  void addHabit(String name, int icon) {
+    habits.add(Habit(id: newId(), name: name.trim(), icon: icon));
+    _saveHabits();
+    notifyListeners();
+  }
+
+  void removeHabit(String id) {
+    habits.removeWhere((h) => h.id == id);
+    _saveHabits();
+    notifyListeners();
+  }
+
+  // ---------- Fokus ----------
+
+  void addFocus(int minutes, {String? taskTitle}) {
+    focus.add(FocusSession(end: _clock(), minutes: minutes, taskTitle: taskTitle));
+    persist?.call('focus_v1', jsonEncode([for (final f in focus) f.toJson()]));
     notifyListeners();
   }
 }

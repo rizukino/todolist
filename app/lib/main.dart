@@ -39,7 +39,8 @@ Future<void> main() async {
   store
     ..theme = BeresThemeId.values.asNameMap()[theme] ?? BeresThemeId.mekar
     ..onboarded = await read('onboarded') == 'true'
-    ..userName = await read('name') ?? '';
+    ..userName = await read('name') ?? ''
+    ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'));
   runApp(BeresApp(store: store));
   await store.load();
 }

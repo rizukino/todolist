@@ -3,10 +3,13 @@ import 'recurrence.dart';
 enum Priority { low, medium, high }
 
 class Subtask {
-  Subtask({required this.id, required this.title, this.done = false});
+  Subtask({required this.id, required this.title, this.done = false, this.price});
   final String id;
   String title;
   bool done;
+
+  /// Harga dalam rupiah (untuk daftar belanja).
+  int? price;
 }
 
 class TaskList {
@@ -34,8 +37,12 @@ class Task {
     this.completedAt,
     List<Subtask>? subtasks,
     this.sortOrder = 0,
+    this.budget,
   }) : reminders = reminders ?? {},
        subtasks = subtasks ?? [];
+
+  /// Batas belanja dalam rupiah (opsional).
+  int? budget;
 
   final String id;
   String listId;
@@ -79,7 +86,8 @@ class Task {
       dueMinutes: dueMinutes,
       reminders: {...reminders},
       repeat: repeat,
-      subtasks: [for (final s in subtasks) Subtask(id: '$newId-${s.id}', title: s.title)],
+      subtasks: [for (final s in subtasks) Subtask(id: '$newId-${s.id}', title: s.title, price: s.price)],
+      budget: budget,
       sortOrder: sortOrder,
     );
   }
@@ -105,3 +113,8 @@ List<Task> sortForToday(Iterable<Task> tasks, DateTime today) {
 ({String list, String item}) itemWords(Task t) => RegExp(r'belanja|beli|pasar|grocer', caseSensitive: false).hasMatch(t.title)
     ? (list: 'Daftar belanja', item: 'barang')
     : (list: 'Daftar kegiatan', item: 'kegiatan');
+
+bool isShopping(Task t) => itemWords(t).item == 'barang';
+
+/// Total harga barang yang sudah diberi harga.
+int shoppingTotal(Task t) => t.subtasks.fold(0, (a, s) => a + (s.price ?? 0));
