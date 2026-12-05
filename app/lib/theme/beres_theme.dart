@@ -9,6 +9,10 @@ abstract final class Motion {
   static const emphasized = Cubic(0.2, 0.8, 0.2, 1);
   static const fast = Duration(milliseconds: 320);
   static const push = Duration(milliseconds: 420);
+  static const slide = Duration(milliseconds: 450);
+
+  /// Pegas dengan sedikit pantulan: cubic-bezier(.32,1.32,.5,1) dari Ritme HR.
+  static const spring = Cubic(0.32, 1.32, 0.5, 1);
 }
 
 /// Halaman baru masuk dari kanan dengan fade; halaman di bawahnya sedikit memudar.

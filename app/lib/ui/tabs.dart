@@ -97,15 +97,45 @@ class _CalendarViewState extends State<CalendarView> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                GridView.count(
-                  crossAxisCount: 7,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: .92,
-                  children: [
-                    for (var i = 0; i < lead; i++) const SizedBox(),
-                    for (var d = 1; d <= days; d++) _dayCell(k, DateTime(first.year, first.month, d), today),
-                  ],
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final cw = box.maxWidth / 7, ch = cw / .92;
+                    final inMonth = _day.year == first.year && _day.month == first.month, idx = lead + _day.day - 1;
+                    return Stack(
+                      children: [
+                        // Lingkaran pilihan meluncur ke tanggal yang diketuk.
+                        AnimatedPositioned(
+                          duration: Motion.slide,
+                          curve: Motion.spring,
+                          left: (idx % 7) * cw + (cw - 38) / 2,
+                          top: (idx ~/ 7) * ch + (ch - 38) / 2,
+                          width: 38,
+                          height: 38,
+                          child: AnimatedOpacity(
+                            duration: Motion.fast,
+                            opacity: inMonth ? 1 : 0,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: k.strong,
+                                shape: k.pill ? BoxShape.circle : BoxShape.rectangle,
+                                borderRadius: k.pill ? null : BorderRadius.circular(k.checkRadius),
+                              ),
+                            ),
+                          ),
+                        ),
+                        GridView.count(
+                          crossAxisCount: 7,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          childAspectRatio: .92,
+                          children: [
+                            for (var i = 0; i < lead; i++) const SizedBox(),
+                            for (var d = 1; d <= days; d++) _dayCell(k, DateTime(first.year, first.month, d), today),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -159,7 +189,6 @@ class _CalendarViewState extends State<CalendarView> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: sel ? k.strong : Colors.transparent,
               shape: k.pill ? BoxShape.circle : BoxShape.rectangle,
               borderRadius: k.pill ? null : BorderRadius.circular(k.checkRadius),
               border: isToday && !sel ? Border.all(color: k.primary, width: 1.5) : null,
@@ -167,9 +196,15 @@ class _CalendarViewState extends State<CalendarView> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  '${d.day}',
-                  style: TextStyle(fontSize: 14, fontWeight: isToday || sel ? FontWeight.w700 : FontWeight.w500, color: color),
+                AnimatedDefaultTextStyle(
+                  duration: Motion.fast,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isToday || sel ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                    fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                  ),
+                  child: Text('${d.day}'),
                 ),
                 Container(
                   width: 4,

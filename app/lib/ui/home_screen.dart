@@ -201,23 +201,55 @@ class _TabBar extends StatelessWidget {
         border: Border(top: BorderSide(color: k.line)),
       ),
       padding: EdgeInsets.only(top: 6, bottom: 6 + MediaQuery.paddingOf(context).bottom),
-      child: Row(
-        children: [
-          for (final (i, (label, icon)) in _items.indexed)
-            Expanded(
-              child: Semantics(
-                selected: i == index,
-                button: true,
-                label: i == 2 && timerLabel != null ? 'Fokus, sisa $timerLabel' : label,
-                excludeSemantics: true,
-                child: InkWell(
-                  onTap: () => onTap(i),
-                  borderRadius: BorderRadius.circular(k.radius),
-                  child: i == 2 ? _center(k, icon) : _item(context, k, i, label, icon),
+      // Satu penanda yang meluncur ke tab yang dipilih (pegas seperti Ritme HR).
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final slot = box.maxWidth / _items.length, bar = k.id == BeresThemeId.tangguh;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: Motion.slide,
+                curve: Motion.spring,
+                left: slot * index + (slot - 52) / 2,
+                top: bar ? 0 : 4,
+                width: 52,
+                height: bar ? 3 : 30,
+                child: AnimatedOpacity(
+                  duration: Motion.fast,
+                  opacity: index == 2 ? 0 : 1, // tab Fokus punya tombolnya sendiri
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: switch (k.id) {
+                        BeresThemeId.mekar => k.line,
+                        BeresThemeId.tangguh => k.primary,
+                        BeresThemeId.kalem => k.primary.withValues(alpha: .14),
+                      },
+                      borderRadius: BorderRadius.circular(k.pill ? 999 : (bar ? 2 : 10)),
+                    ),
+                  ),
                 ),
               ),
-            ),
-        ],
+              Row(
+                children: [
+                  for (final (i, (label, icon)) in _items.indexed)
+                    Expanded(
+                      child: Semantics(
+                        selected: i == index,
+                        button: true,
+                        label: i == 2 && timerLabel != null ? 'Fokus, sisa $timerLabel' : label,
+                        excludeSemantics: true,
+                        child: InkWell(
+                          onTap: () => onTap(i),
+                          borderRadius: BorderRadius.circular(k.radius),
+                          child: i == 2 ? _center(k, icon) : _item(context, k, i, label, icon),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -229,22 +261,14 @@ class _TabBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedContainer(
-            duration: Motion.fast,
-            curve: Motion.emphasized,
+          SizedBox(
             width: 52,
             height: 30,
-            decoration: switch (k.id) {
-              BeresThemeId.mekar => BoxDecoration(color: on ? k.line : k.line.withValues(alpha: 0), borderRadius: BorderRadius.circular(999)),
-              BeresThemeId.tangguh => BoxDecoration(
-                border: Border(top: BorderSide(color: on ? k.primary : k.primary.withValues(alpha: 0), width: 3)),
-              ),
-              BeresThemeId.kalem => BoxDecoration(
-                color: on ? k.primary.withValues(alpha: .14) : k.primary.withValues(alpha: 0),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            },
-            child: Icon(icon, size: 22, color: on ? (k.isDark ? k.primary : k.strong) : k.muted),
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: on ? (k.isDark ? k.primary : k.strong) : k.muted),
+              duration: Motion.fast,
+              builder: (_, c, _) => Icon(icon, size: 22, color: c),
+            ),
           ),
           const SizedBox(height: 2),
           AnimatedDefaultTextStyle(
