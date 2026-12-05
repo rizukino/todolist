@@ -128,7 +128,7 @@ h1,h2{font-family:var(--f-display);font-weight:600;letter-spacing:-.01em;text-wr
           </ol>
         </div>
         <button class="link-btn" id="reset" type="button">Ulangi demo dari awal</button>
-        <p class="disclaim">Ukuran layar, status bar, dan area bawah meniru tiap HP. Huruf, getar, dan kecepatan tetap mengikuti perangkatmu. Ukuran Galaxy A55 dan Redmi Note 15 adalah perkiraan.</p>
+        <p class="disclaim">Ukuran layar, status bar, dan area bawah meniru tiap HP. Huruf, getar, dan kecepatan tetap mengikuti perangkatmu. Ukuran Redmi Note 15 adalah perkiraan.</p>
       </div>
     </div>
   </section>
@@ -148,7 +148,6 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const devices = [
   {id:'ip15', name:'iPhone 15', w:393, h:852, r:55, bez:12, rim:'#f1d6da', ios:true, top:54, bottom:34, isl:[125,37,11,19], spec:'6,1″ · 393 × 852'},
   {id:'ip17p', name:'iPhone 17 Pro', w:402, h:874, r:60, bez:11, rim:'#2b3a55', ios:true, top:58, bottom:34, isl:[125,37,12,19], spec:'6,3″ · 402 × 874'},
-  {id:'a55', name:'Galaxy A55', w:384, h:832, r:30, bez:11, rim:'#b9c8de', ios:false, top:32, bottom:20, isl:[11,11,11,6], spec:'6,6″ · ±384 × 832'},
   {id:'rn15', name:'Redmi Note 15', w:393, h:873, r:36, bez:10, rim:'#3a3d44', ios:false, top:34, bottom:20, isl:[11,11,12,6], spec:'6,77″ · ±393 × 873'},
   // HP murah: layar HD+, poni tetes air, tombol navigasi bawah (Android Go).
   {id:'y01', name:'vivo Y01', w:360, h:800, r:22, bez:13, rim:'#1f2a3a', ios:false, top:28, bottom:44, isl:[30,22,0,0], drop:true, buttons:true, spec:'6,51″ · 360 × 800'},
