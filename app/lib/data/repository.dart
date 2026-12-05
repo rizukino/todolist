@@ -19,6 +19,9 @@ String newId() {
   return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
 
+/// Id tetap untuk contoh tugas, supaya contoh bisa diperbarui di perangkat yang sudah menyimpannya.
+String _seedId(int n) => '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}';
+
 abstract class TaskRepository {
   Future<(List<TaskList>, List<Task>)> load();
   Future<void> upsert(Task task);
@@ -45,9 +48,10 @@ class InMemoryRepository implements TaskRepository {
     return (
       lists,
       [
-        Task(id: newId(), listId: 'urusan', title: 'Perpanjang SIM', dueDate: today.subtract(const Duration(days: 1))),
         Task(
-          id: newId(),
+          id: _seedId(1), listId: 'urusan', title: 'Perpanjang SIM', dueDate: today.subtract(const Duration(days: 1))),
+        Task(
+          id: _seedId(2),
           listId: 'kerja',
           title: 'Kirim laporan bulanan ke Bu Rina',
           priority: Priority.high,
@@ -63,9 +67,10 @@ class InMemoryRepository implements TaskRepository {
             Subtask(id: newId(), title: 'Kirim email ke Bu Rina'),
           ],
         ),
-        Task(id: newId(), listId: 'keluarga', title: 'Jemput Malik les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
         Task(
-          id: newId(),
+          id: _seedId(3), listId: 'keluarga', title: 'Jemput Malik les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
+        Task(
+          id: _seedId(4),
           listId: 'rumah',
           title: 'Belanja mingguan',
           dueDate: today,
@@ -74,14 +79,15 @@ class InMemoryRepository implements TaskRepository {
           ],
         ),
         Task(
-          id: newId(),
+          id: _seedId(5),
           listId: 'keluarga',
           title: 'Ambil rapor Miqdad',
           dueDate: today.add(const Duration(days: 1)),
           dueMinutes: 9 * 60,
           reminders: {ReminderOffset.hour1},
         ),
-        Task(id: newId(), listId: 'rumah', title: 'Bayar listrik', dueDate: today, repeat: RepeatRule.monthly({today.day}), completedAt: now),
+        Task(
+          id: _seedId(6), listId: 'rumah', title: 'Bayar listrik', dueDate: today, repeat: RepeatRule.monthly({today.day}), completedAt: now),
       ],
     );
   }
@@ -178,28 +184,57 @@ class LocalRepository implements TaskRepository {
   final Map<String, Task> _tasks = {};
   static const _key = 'tasks_v1';
 
+  /// Naikkan setiap kali contoh tugas diubah. Perangkat yang sudah menyimpan contoh versi lama
+  /// ikut diperbarui saat dibuka; contoh yang sudah diubah atau dihapus pengguna tidak disentuh.
+  static const seedVersion = 3;
+
   @override
   Future<(List<TaskList>, List<Task>)> load() async {
     final (lists, seed) = await InMemoryRepository().load();
     final raw = await prefs.getString(_key);
-    final tasks = raw == null ? seed : [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
-    // Data contoh lama (sebelum v2): ganti nama anak, tambah contoh Miqdad. Isian pengguna tidak disentuh.
-    var changed = raw == null;
-    if (raw != null && await prefs.getString('seed_v') != '2') {
-      for (final t in tasks) {
-        if (t.title == 'Jemput Alya les piano') t.title = 'Jemput Malik les piano';
-      }
-      if (!tasks.any((t) => t.title.contains('Miqdad'))) tasks.addAll(seed.where((t) => t.title.contains('Miqdad')));
-      changed = true;
-    }
+    var tasks = raw == null ? [...seed] : [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
+    final stored = int.tryParse(await prefs.getString('seed_v') ?? '') ?? 1;
+    if (raw != null && stored < seedVersion) tasks = refreshSeed(tasks, seed, await prefs.getString('seed_snapshot'));
     _tasks
       ..clear()
       ..addEntries(tasks.map((t) => MapEntry(t.id, t)));
-    if (changed) {
+    if (raw == null || stored < seedVersion) {
       await _flush();
-      await prefs.setString('seed_v', '2');
+      await prefs.setString('seed_snapshot', jsonEncode([for (final t in seed) taskToJson(t)]));
+      await prefs.setString('seed_v', '$seedVersion');
     }
     return (lists, tasks);
+  }
+
+  /// Ganti contoh lama dengan versi terbaru. [snapshot] = contoh seperti yang dulu disimpan.
+  static List<Task> refreshSeed(List<Task> tasks, List<Task> seed, String? snapshot) {
+    String sig(Task t) => jsonEncode(taskToJson(t));
+    final out = [...tasks];
+    if (snapshot == null) {
+      // Data dari sebelum contoh punya id tetap: kenali contoh lewat judulnya (termasuk judul lama).
+      const renamed = {'Jemput Alya les piano': 'Jemput Malik les piano'};
+      const addedLater = {'Ambil rapor Miqdad'};
+      for (final (i, t) in out.indexed) {
+        final title = renamed[t.title] ?? t.title;
+        final s = seed.where((s) => s.title == title).firstOrNull;
+        if (s == null || out.any((o) => o.id == s.id)) continue;
+        out[i] = taskFromJson({...taskToJson(t), 'id': s.id, 'title': title});
+      }
+      for (final s in seed) {
+        if (addedLater.contains(s.title) && !out.any((o) => o.id == s.id)) out.add(s);
+      }
+      return out;
+    }
+    final before = {for (final m in jsonDecode(snapshot) as List) (m as Map)['id'] as String: jsonEncode(m)};
+    for (final s in seed) {
+      final i = out.indexWhere((o) => o.id == s.id);
+      if (i < 0) {
+        if (!before.containsKey(s.id)) out.add(s); // contoh baru; yang dihapus pengguna tetap terhapus
+      } else if (before[s.id] == sig(out[i])) {
+        out[i] = s; // belum diubah pengguna -> versi terbaru
+      }
+    }
+    return out;
   }
 
   @override
