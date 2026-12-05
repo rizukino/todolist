@@ -1,0 +1,162 @@
+import 'dart:math';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../domain/recurrence.dart';
+import '../domain/task.dart';
+
+final _rng = Random.secure();
+
+/// UUID v4 untuk kolom `uuid` di Postgres.
+String newId() {
+  final b = List<int>.generate(16, (_) => _rng.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+abstract class TaskRepository {
+  Future<(List<TaskList>, List<Task>)> load();
+  Future<void> upsert(Task task);
+  Future<void> delete(String taskId);
+}
+
+/// Dipakai saat Supabase belum dikonfigurasi, dan untuk tes. Berisi contoh dari mockup.
+class InMemoryRepository implements TaskRepository {
+  InMemoryRepository({this.seed = true, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  final bool seed;
+  final DateTime Function() _clock;
+
+  @override
+  Future<(List<TaskList>, List<Task>)> load() async {
+    const lists = [
+      TaskList(id: 'inbox', name: 'Inbox', color: ListColor.muted, isInbox: true),
+      TaskList(id: 'kerja', name: 'Kerja', color: ListColor.primary),
+      TaskList(id: 'rumah', name: 'Rumah', color: ListColor.accent),
+      TaskList(id: 'keluarga', name: 'Keluarga', color: ListColor.tertiary),
+      TaskList(id: 'urusan', name: 'Urusan', color: ListColor.muted),
+    ];
+    if (!seed) return (lists, <Task>[]);
+    final now = _clock(), today = dateOnly(now);
+    return (
+      lists,
+      [
+        Task(id: newId(), listId: 'urusan', title: 'Perpanjang SIM', dueDate: today.subtract(const Duration(days: 1))),
+        Task(
+          id: newId(),
+          listId: 'kerja',
+          title: 'Kirim laporan bulanan ke Bu Rina',
+          priority: Priority.high,
+          dueDate: today,
+          dueMinutes: 10 * 60,
+          reminders: {ReminderOffset.min30},
+          repeat: RepeatRule.monthly({today.day}),
+          notes: 'Pakai template laporan Q4. Rekap lembur minta ke Mas Dimas di HR.',
+          subtasks: [
+            Subtask(id: newId(), title: 'Tarik data penjualan', done: true),
+            Subtask(id: newId(), title: 'Rekap lembur tim', done: true),
+            Subtask(id: newId(), title: 'Buat grafik ringkasan'),
+            Subtask(id: newId(), title: 'Kirim email ke Bu Rina'),
+          ],
+        ),
+        Task(id: newId(), listId: 'keluarga', title: 'Jemput Alya les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
+        Task(id: newId(), listId: 'rumah', title: 'Belanja mingguan', dueDate: today, notes: '6 barang'),
+        Task(
+          id: newId(),
+          listId: 'rumah',
+          title: 'Bayar listrik',
+          dueDate: today,
+          repeat: RepeatRule.monthly({today.day}),
+          completedAt: now,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> upsert(Task task) async {}
+
+  @override
+  Future<void> delete(String taskId) async {}
+}
+
+/// Menyimpan ke Supabase (lihat supabase/migrations). RLS membatasi baris ke pemiliknya.
+class SupabaseRepository implements TaskRepository {
+  SupabaseRepository(this.client);
+  final SupabaseClient client;
+
+  String get _uid => client.auth.currentUser!.id;
+
+  @override
+  Future<(List<TaskList>, List<Task>)> load() async {
+    final listRows = await client.from('lists').select().isFilter('archived_at', null).order('sort_order');
+    var lists = [
+      for (final r in listRows)
+        TaskList(
+          id: r['id'] as String,
+          name: r['name'] as String,
+          color: ListColor.values.byName(r['color'] as String? ?? 'primary'),
+          isInbox: r['is_inbox'] as bool? ?? false,
+        ),
+    ];
+    if (lists.isEmpty) {
+      final inbox = TaskList(id: newId(), name: 'Inbox', color: ListColor.muted, isInbox: true);
+      await client.from('lists').insert({'id': inbox.id, 'owner_id': _uid, 'name': inbox.name, 'color': 'muted', 'is_inbox': true});
+      lists = [inbox];
+    }
+    final rows = await client.from('tasks').select('*, subtasks(*)').isFilter('deleted_at', null);
+    return (lists, [for (final r in rows) _fromRow(r)]);
+  }
+
+  @override
+  Future<void> upsert(Task t) async {
+    await client.from('tasks').upsert({
+      'id': t.id,
+      'owner_id': _uid,
+      'list_id': t.listId,
+      'title': t.title,
+      'notes': t.notes,
+      'priority': t.priority.index,
+      'due_date': t.dueDate?.toIso8601String().substring(0, 10),
+      'due_minutes': t.dueMinutes,
+      'reminders': [for (final r in t.reminders) r.name],
+      'recurrence_rule': t.repeat.toRRule(),
+      'completed_at': t.completedAt?.toUtc().toIso8601String(),
+      'sort_order': t.sortOrder,
+      'deleted_at': null,
+    });
+    await client.from('subtasks').delete().eq('task_id', t.id);
+    if (t.subtasks.isNotEmpty) {
+      await client.from('subtasks').insert([
+        for (final (i, s) in t.subtasks.indexed)
+          {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i},
+      ]);
+    }
+  }
+
+  @override
+  Future<void> delete(String taskId) async {
+    await client.from('tasks').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', taskId);
+  }
+
+  Task _fromRow(Map<String, dynamic> r) {
+    final subs = (r['subtasks'] as List? ?? [])..sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
+    return Task(
+      id: r['id'] as String,
+      listId: r['list_id'] as String,
+      title: r['title'] as String,
+      notes: r['notes'] as String? ?? '',
+      priority: Priority.values[r['priority'] as int? ?? 1],
+      dueDate: r['due_date'] == null ? null : DateTime.parse(r['due_date'] as String),
+      dueMinutes: r['due_minutes'] as int?,
+      reminders: {for (final n in (r['reminders'] as List? ?? [])) ReminderOffset.values.byName(n as String)},
+      repeat: RepeatRule.fromRRule(r['recurrence_rule'] as String?),
+      completedAt: r['completed_at'] == null ? null : DateTime.parse(r['completed_at'] as String).toLocal(),
+      sortOrder: r['sort_order'] as int? ?? 0,
+      subtasks: [
+        for (final s in subs) Subtask(id: s['id'] as String, title: s['title'] as String, done: s['is_done'] as bool? ?? false),
+      ],
+    );
+  }
+}

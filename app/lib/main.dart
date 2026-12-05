@@ -1,0 +1,60 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'data/repository.dart';
+import 'data/store.dart';
+import 'theme/beres_theme.dart';
+import 'ui/celebration.dart';
+import 'ui/home_screen.dart';
+import 'ui/onboarding_screen.dart';
+
+/// Isi lewat --dart-define. Tanpa keduanya aplikasi berjalan dengan data contoh di memori.
+const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false; // font dibundel, aplikasi tetap rapi saat offline
+  final prefs = SharedPreferencesAsync();
+
+  TaskRepository repo = InMemoryRepository();
+  if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
+    await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseAnonKey);
+    final auth = Supabase.instance.client.auth;
+    // Sementara: akun anonim. Login Google/Apple/email menyusul dan ditautkan ke akun ini.
+    if (auth.currentUser == null) await auth.signInAnonymously();
+    repo = SupabaseRepository(Supabase.instance.client);
+  }
+
+  final store = BeresStore(repo, persist: (k, v) => prefs.setString(k, v));
+  final theme = await prefs.getString('theme');
+  store
+    ..theme = BeresThemeId.values.asNameMap()[theme] ?? BeresThemeId.mekar
+    ..onboarded = await prefs.getString('onboarded') == 'true';
+  runApp(BeresApp(store: store));
+  await store.load();
+}
+
+class BeresApp extends StatelessWidget {
+  const BeresApp({super.key, required this.store});
+  final BeresStore store;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => MaterialApp(
+          title: 'Beres',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(store.theme),
+          themeAnimationDuration: const Duration(milliseconds: 500),
+          builder: (context, child) => CelebrationLayer(child: child!),
+          home: !store.loaded
+              ? const Scaffold()
+              : store.onboarded
+                  ? HomeScreen(store: store)
+                  : OnboardingScreen(store: store),
+        ),
+      );
+}

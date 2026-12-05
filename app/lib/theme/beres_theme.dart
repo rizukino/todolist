@@ -1,0 +1,191 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../domain/task.dart';
+
+/// Tiga tema Beres. Nilainya mengikuti DESIGN.md.
+enum BeresThemeId {
+  mekar('Mekar', 'Perempuan'),
+  tangguh('Tangguh', 'Laki-laki'),
+  kalem('Kalem', 'Nggak mau sebut');
+
+  const BeresThemeId(this.label, this.gender);
+  final String label;
+  final String gender;
+}
+
+/// Paket token satu tema. Semua widget membaca warna, bentuk, dan huruf dari sini.
+@immutable
+class BeresTokens extends ThemeExtension<BeresTokens> {
+  const BeresTokens({
+    required this.id,
+    required this.bg,
+    required this.surface,
+    required this.ink,
+    required this.muted,
+    required this.primary,
+    required this.strong,
+    required this.onStrong,
+    required this.accent,
+    required this.tertiary,
+    required this.line,
+    required this.late,
+    required this.radius,
+    required this.checkRadius,
+    required this.pill,
+    required this.display,
+  });
+
+  final BeresThemeId id;
+  final Color bg, surface, ink, muted, primary, strong, onStrong, accent, tertiary, line, late;
+
+  /// Sudut kartu.
+  final double radius;
+
+  /// Sudut kotak centang (Mekar bulat penuh).
+  final double checkRadius;
+
+  /// Tombol, chip, dan segmen berbentuk pil (bukan untuk Tangguh).
+  final bool pill;
+
+  /// Gaya huruf judul layar; isi selalu Plus Jakarta Sans.
+  final TextStyle display;
+
+  bool get isDark => id == BeresThemeId.tangguh;
+  double get controlRadius => pill ? 999 : radius;
+  double get tileRadius => radius * .7;
+
+  Color listColor(ListColor c) => switch (c) {
+        ListColor.primary => primary,
+        ListColor.accent => accent,
+        ListColor.tertiary => tertiary,
+        ListColor.muted => muted,
+      };
+
+  static BeresTokens of(BuildContext context) => Theme.of(context).extension<BeresTokens>()!;
+
+  static BeresTokens forId(BeresThemeId id) => switch (id) {
+        BeresThemeId.mekar => BeresTokens(
+            id: id,
+            bg: const Color(0xFFFFF4F3),
+            surface: Colors.white,
+            ink: const Color(0xFF4A1F3D),
+            muted: const Color(0xFF86637A),
+            primary: const Color(0xFFE5527A),
+            strong: const Color(0xFFCC3762),
+            onStrong: Colors.white,
+            accent: const Color(0xFFFFC2A1),
+            tertiary: const Color(0xFFCDB8F0),
+            line: const Color(0xFFF6DDE3),
+            late: const Color(0xFFCC3762),
+            radius: 22,
+            checkRadius: 999,
+            pill: true,
+            display: GoogleFonts.fraunces(
+              fontWeight: FontWeight.w600,
+              fontSize: 36.8,
+              height: 1,
+            ), // instance SOFT 100, WONK 1 dibundel di assets/fonts
+          ),
+        BeresThemeId.tangguh => BeresTokens(
+            id: id,
+            bg: const Color(0xFF0E1729),
+            surface: const Color(0xFF17233B),
+            ink: const Color(0xFFEAF0F8),
+            muted: const Color(0xFF9AA9C2),
+            primary: const Color(0xFF3C8CFF),
+            strong: const Color(0xFF3C8CFF),
+            onStrong: const Color(0xFF0E1729),
+            accent: const Color(0xFFFF7A1A),
+            tertiary: const Color(0xFF7FD1C7),
+            line: const Color(0xFF26344F),
+            late: const Color(0xFFFF7A1A),
+            radius: 6,
+            checkRadius: 3,
+            pill: false,
+            display: GoogleFonts.barlowCondensed(fontWeight: FontWeight.w700, fontSize: 44, height: 1),
+          ),
+        BeresThemeId.kalem => BeresTokens(
+            id: id,
+            bg: const Color(0xFFECEFE8),
+            surface: const Color(0xFFF9F9F5),
+            ink: const Color(0xFF22302A),
+            muted: const Color(0xFF5C6B61),
+            primary: const Color(0xFF5E8066),
+            strong: const Color(0xFF567A5E),
+            onStrong: Colors.white,
+            accent: const Color(0xFFE3A93E),
+            tertiary: const Color(0xFFC9B89A),
+            line: const Color(0xFFDAE0D4),
+            late: const Color(0xFF8A5F0E),
+            radius: 14,
+            checkRadius: 8,
+            pill: true,
+            display: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 33.6, height: 1, letterSpacing: -1),
+          ),
+      };
+
+  @override
+  BeresTokens copyWith() => this;
+
+  @override
+  BeresTokens lerp(BeresTokens? other, double t) {
+    if (other == null) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    final pick = t < .5 ? this : other;
+    return BeresTokens(
+      id: pick.id,
+      bg: c(bg, other.bg),
+      surface: c(surface, other.surface),
+      ink: c(ink, other.ink),
+      muted: c(muted, other.muted),
+      primary: c(primary, other.primary),
+      strong: c(strong, other.strong),
+      onStrong: c(onStrong, other.onStrong),
+      accent: c(accent, other.accent),
+      tertiary: c(tertiary, other.tertiary),
+      line: c(line, other.line),
+      late: c(late, other.late),
+      radius: radius + (other.radius - radius) * t,
+      checkRadius: pick.checkRadius,
+      pill: pick.pill,
+      display: pick.display,
+    );
+  }
+}
+
+ThemeData buildTheme(BeresThemeId id) {
+  final k = BeresTokens.forId(id);
+  final base = ThemeData(
+    brightness: k.isDark ? Brightness.dark : Brightness.light,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: k.primary,
+      brightness: k.isDark ? Brightness.dark : Brightness.light,
+      primary: k.strong,
+      onPrimary: k.onStrong,
+      surface: k.bg,
+      onSurface: k.ink,
+    ),
+    scaffoldBackgroundColor: k.bg,
+    splashFactory: InkSparkle.splashFactory,
+  );
+  final text = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(bodyColor: k.ink, displayColor: k.ink);
+  return base.copyWith(
+    textTheme: text,
+    extensions: [k],
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: k.primary,
+      selectionColor: k.primary.withValues(alpha: .3),
+      selectionHandleColor: k.primary,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: k.ink,
+      contentTextStyle: text.bodyMedium?.copyWith(color: k.bg, fontWeight: FontWeight.w600),
+      actionTextColor: k.isDark ? k.primary : k.accent,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.tileRadius)),
+    ),
+    datePickerTheme: DatePickerThemeData(backgroundColor: k.surface),
+    timePickerTheme: TimePickerThemeData(backgroundColor: k.surface),
+  );
+}
