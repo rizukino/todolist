@@ -59,6 +59,17 @@ void main() {
     }
   });
 
+  test('sapaan ikut jam dan nama; daftar ikut jenis task', () {
+    expect(store.greeting, 'Selamat pagi');
+    store.userName = 'Salsa Nabila';
+    expect(BeresStore(InMemoryRepository(), clock: () => DateTime(2026, 12, 5, 16))..userName = 'Salsa Nabila', isA<BeresStore>().having((s) => s.greeting, 'sapaan', 'Selamat sore, Salsa Nabila'));
+    expect(store.greeting, 'Selamat pagi, Salsa Nabila');
+    final belanja = store.todayTasks.firstWhere((t) => t.title == 'Belanja mingguan');
+    expect(itemWords(belanja).list, 'Daftar belanja');
+    expect(belanja.subtasks, hasLength(6));
+    expect(itemWords(store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim'))).item, 'kegiatan');
+  });
+
   test('lewat tenggat dihitung dalam hari', () {
     expect(store.daysLate(store.todayTasks.first), 1);
   });

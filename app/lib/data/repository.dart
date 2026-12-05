@@ -63,16 +63,25 @@ class InMemoryRepository implements TaskRepository {
             Subtask(id: newId(), title: 'Kirim email ke Bu Rina'),
           ],
         ),
-        Task(id: newId(), listId: 'keluarga', title: 'Jemput Alya les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
-        Task(id: newId(), listId: 'rumah', title: 'Belanja mingguan', dueDate: today, notes: '6 barang'),
+        Task(id: newId(), listId: 'keluarga', title: 'Jemput Malik les piano', dueDate: today, dueMinutes: 16 * 60 + 30),
         Task(
           id: newId(),
           listId: 'rumah',
-          title: 'Bayar listrik',
+          title: 'Belanja mingguan',
           dueDate: today,
-          repeat: RepeatRule.monthly({today.day}),
-          completedAt: now,
+          subtasks: [
+            for (final b in ['Beras 5 kg', 'Telur 1 kg', 'Minyak goreng', 'Sayur bayam', 'Susu UHT', 'Sabun cuci piring']) Subtask(id: newId(), title: b),
+          ],
         ),
+        Task(
+          id: newId(),
+          listId: 'keluarga',
+          title: 'Ambil rapor Miqdad',
+          dueDate: today.add(const Duration(days: 1)),
+          dueMinutes: 9 * 60,
+          reminders: {ReminderOffset.hour1},
+        ),
+        Task(id: newId(), listId: 'rumah', title: 'Bayar listrik', dueDate: today, repeat: RepeatRule.monthly({today.day}), completedAt: now),
       ],
     );
   }
@@ -132,8 +141,7 @@ class SupabaseRepository implements TaskRepository {
     await client.from('subtasks').delete().eq('task_id', t.id);
     if (t.subtasks.isNotEmpty) {
       await client.from('subtasks').insert([
-        for (final (i, s) in t.subtasks.indexed)
-          {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i},
+        for (final (i, s) in t.subtasks.indexed) {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i},
       ]);
     }
   }
@@ -157,9 +165,7 @@ class SupabaseRepository implements TaskRepository {
       repeat: RepeatRule.fromRRule(r['recurrence_rule'] as String?),
       completedAt: r['completed_at'] == null ? null : DateTime.parse(r['completed_at'] as String).toLocal(),
       sortOrder: r['sort_order'] as int? ?? 0,
-      subtasks: [
-        for (final s in subs) Subtask(id: s['id'] as String, title: s['title'] as String, done: s['is_done'] as bool? ?? false),
-      ],
+      subtasks: [for (final s in subs) Subtask(id: s['id'] as String, title: s['title'] as String, done: s['is_done'] as bool? ?? false)],
     );
   }
 }
@@ -200,37 +206,36 @@ class LocalRepository implements TaskRepository {
 }
 
 Map<String, dynamic> taskToJson(Task t) => {
-      'id': t.id,
-      'list': t.listId,
-      'title': t.title,
-      'notes': t.notes,
-      'priority': t.priority.index,
-      'due': t.dueDate?.toIso8601String(),
-      'minutes': t.dueMinutes,
-      'reminders': [for (final r in t.reminders) r.name],
-      'rrule': t.repeat.toRRule(),
-      'completed': t.completedAt?.toIso8601String(),
-      'order': t.sortOrder,
-      'steps': [for (final s in t.subtasks) {'id': s.id, 'title': s.title, 'done': s.done}],
-    };
+  'id': t.id,
+  'list': t.listId,
+  'title': t.title,
+  'notes': t.notes,
+  'priority': t.priority.index,
+  'due': t.dueDate?.toIso8601String(),
+  'minutes': t.dueMinutes,
+  'reminders': [for (final r in t.reminders) r.name],
+  'rrule': t.repeat.toRRule(),
+  'completed': t.completedAt?.toIso8601String(),
+  'order': t.sortOrder,
+  'steps': [
+    for (final s in t.subtasks) {'id': s.id, 'title': s.title, 'done': s.done},
+  ],
+};
 
 Task taskFromJson(Map<String, dynamic> m) => Task(
-      id: m['id'] as String,
-      listId: m['list'] as String,
-      title: m['title'] as String,
-      notes: m['notes'] as String? ?? '',
-      priority: Priority.values[m['priority'] as int? ?? 1],
-      dueDate: m['due'] == null ? null : DateTime.parse(m['due'] as String),
-      dueMinutes: m['minutes'] as int?,
-      reminders: {for (final n in (m['reminders'] as List? ?? [])) ReminderOffset.values.byName(n as String)},
-      repeat: RepeatRule.fromRRule(m['rrule'] as String?),
-      completedAt: m['completed'] == null ? null : DateTime.parse(m['completed'] as String),
-      sortOrder: m['order'] as int? ?? 0,
-      subtasks: [
-        for (final s in (m['steps'] as List? ?? []))
-          Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false),
-      ],
-    );
+  id: m['id'] as String,
+  listId: m['list'] as String,
+  title: m['title'] as String,
+  notes: m['notes'] as String? ?? '',
+  priority: Priority.values[m['priority'] as int? ?? 1],
+  dueDate: m['due'] == null ? null : DateTime.parse(m['due'] as String),
+  dueMinutes: m['minutes'] as int?,
+  reminders: {for (final n in (m['reminders'] as List? ?? [])) ReminderOffset.values.byName(n as String)},
+  repeat: RepeatRule.fromRRule(m['rrule'] as String?),
+  completedAt: m['completed'] == null ? null : DateTime.parse(m['completed'] as String),
+  sortOrder: m['order'] as int? ?? 0,
+  subtasks: [for (final s in (m['steps'] as List? ?? [])) Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false)],
+);
 
 /// Pakai [primary] (Supabase); kalau gagal tersambung saat dibuka (misal offline),
 /// pindah ke [fallback] di perangkat supaya aplikasi tetap bisa dipakai.

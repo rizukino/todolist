@@ -17,6 +17,7 @@ class BeresStore extends ChangeNotifier {
 
   BeresThemeId theme = BeresThemeId.mekar;
   bool onboarded = false;
+  String userName = '';
   bool loaded = false;
   List<TaskList> lists = [];
   final List<Task> _tasks = [];
@@ -25,6 +26,25 @@ class BeresStore extends ChangeNotifier {
   final Map<String, String> _spawned = {};
 
   DateTime get today => dateOnly(_clock());
+
+  /// "Selamat pagi, Salsa Nabila" (tanpa nama kalau belum diisi).
+  String get greeting {
+    final h = _clock().hour;
+    final part = h >= 3 && h < 11
+        ? 'pagi'
+        : h < 15 && h >= 11
+        ? 'siang'
+        : h < 18 && h >= 15
+        ? 'sore'
+        : 'malam';
+    final n = userName.trim();
+    return n.isEmpty ? 'Selamat $part' : 'Selamat $part, $n';
+  }
+
+  void setName(String name) {
+    userName = name;
+    persist?.call('name', name.trim());
+  }
 
   Future<void> load() async {
     final (l, t) = await repo.load();
@@ -56,10 +76,7 @@ class BeresStore extends ChangeNotifier {
   /// Hari Ini: yang jatuh tempo sampai hari ini, plus yang selesai hari ini.
   List<Task> get todayTasks {
     final d = today;
-    return sortForToday(
-      _tasks.where((t) => t.done ? dateOnly(t.completedAt!) == d && t.isDueOnOrBefore(d) : t.isDueOnOrBefore(d)),
-      d,
-    );
+    return sortForToday(_tasks.where((t) => t.done ? dateOnly(t.completedAt!) == d && t.isDueOnOrBefore(d) : t.isDueOnOrBefore(d)), d);
   }
 
   /// Mendatang: 7 hari setelah hari ini, dikelompokkan per tanggal.
@@ -99,13 +116,7 @@ class BeresStore extends ChangeNotifier {
   }
 
   Task addQuick(String title) {
-    final t = Task(
-      id: newId(),
-      listId: inbox.id,
-      title: title.trim(),
-      dueDate: today,
-      sortOrder: _tasks.length,
-    );
+    final t = Task(id: newId(), listId: inbox.id, title: title.trim(), dueDate: today, sortOrder: _tasks.length);
     _tasks.add(t);
     repo.upsert(t);
     notifyListeners();

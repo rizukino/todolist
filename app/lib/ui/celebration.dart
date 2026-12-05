@@ -44,7 +44,11 @@ class CelebrationLayerState extends State<CelebrationLayer> with SingleTickerPro
     final p = box.globalToLocal(at), size = box.size;
     final kind = BeresTokens.of(context).id;
     double r() => _rng.nextDouble();
-    final n = small ? 10 : big ? 70 : (kind == BeresThemeId.tangguh ? 32 : 28);
+    final n = small
+        ? 10
+        : big
+        ? 70
+        : (kind == BeresThemeId.tangguh ? 32 : 28);
     for (var i = 0; i < n; i++) {
       switch (kind) {
         case BeresThemeId.mekar:
@@ -55,7 +59,9 @@ class CelebrationLayerState extends State<CelebrationLayer> with SingleTickerPro
           _parts.add(_P('s', p.dx, p.dy, cos(a) * v, sin(a) * v, .28, 24 + r() * 30, size: 1.2 + r() * 1.3));
         case BeresThemeId.kalem:
           final a = r() * pi * 2, v = 1 + r() * 2.6;
-          _parts.add(_P('l', p.dx, p.dy, cos(a) * v, sin(a) * v - 1.5, .035, 90 + r() * 60, color: _leaves[i % 4], phase: r() * 6, rot: r() * 6, vr: (r() - .5) * .15));
+          _parts.add(
+            _P('l', p.dx, p.dy, cos(a) * v, sin(a) * v - 1.5, .035, 90 + r() * 60, color: _leaves[i % 4], phase: r() * 6, rot: r() * 6, vr: (r() - .5) * .15),
+          );
       }
     }
     if (kind == BeresThemeId.tangguh) _parts.add(_P('ring', p.dx, p.dy, 0, 0, 0, 22, size: big ? 70 : 38));
@@ -69,9 +75,11 @@ class CelebrationLayerState extends State<CelebrationLayer> with SingleTickerPro
       } else {
         for (var i = 0; i < 50; i++) {
           final x = r() * size.width, y = -10 - r() * 120, vx = (r() - .5) * .6, vy = 1 + r() * 1.8;
-          _parts.add(kind == BeresThemeId.mekar
-              ? _P('g', x, y, vx, vy, .015, 140 + r() * 60, size: 1.6 + r() * 3.4, color: _glitter[i % 5], phase: r() * 6)
-              : _P('l', x, y, vx, vy, .01, 140 + r() * 60, color: _leaves[i % 3], phase: r() * 6, rot: r() * 6, vr: (r() - .5) * .1));
+          _parts.add(
+            kind == BeresThemeId.mekar
+                ? _P('g', x, y, vx, vy, .015, 140 + r() * 60, size: 1.6 + r() * 3.4, color: _glitter[i % 5], phase: r() * 6)
+                : _P('l', x, y, vx, vy, .01, 140 + r() * 60, color: _leaves[i % 3], phase: r() * 6, rot: r() * 6, vr: (r() - .5) * .1),
+          );
         }
       }
     }
@@ -118,12 +126,14 @@ class CelebrationLayerState extends State<CelebrationLayer> with SingleTickerPro
 
   @override
   Widget build(BuildContext context) => Stack(
-        key: _key,
-        children: [
-          widget.child,
-          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Painter(_parts)))),
-        ],
-      );
+    key: _key,
+    children: [
+      widget.child,
+      Positioned.fill(
+        child: IgnorePointer(child: CustomPaint(painter: _Painter(_parts))),
+      ),
+    ],
+  );
 }
 
 class _Painter extends CustomPainter {
@@ -161,7 +171,11 @@ class _Painter extends CustomPainter {
           );
           c.restore();
         case 's':
-          final col = t > .7 ? const Color(0xFFFFF6E0) : t > .4 ? const Color(0xFFFFC15E) : const Color(0xFFFF7A1A);
+          final col = t > .7
+              ? const Color(0xFFFFF6E0)
+              : t > .4
+              ? const Color(0xFFFFC15E)
+              : const Color(0xFFFF7A1A);
           final a = (t * 1.6).clamp(0.0, 1.0);
           final from = Offset(p.x - p.vx * 2.2, p.y - p.vy * 2.2), to = Offset(p.x, p.y);
           paint

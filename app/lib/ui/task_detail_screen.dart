@@ -9,7 +9,7 @@ import 'celebration.dart';
 import 'repeat_screen.dart';
 import 'widgets.dart';
 
-/// Semua isi satu task: jadwal, pengingat, pengulangan, list, prioritas, langkah, catatan.
+/// Semua isi satu task: jadwal, pengingat, pengulangan, list, prioritas, daftar belanja/kegiatan, catatan.
 class TaskDetailScreen extends StatefulWidget {
   const TaskDetailScreen({super.key, required this.store, required this.taskId});
   final BeresStore store;
@@ -72,18 +72,25 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       context: context,
       backgroundColor: k.surface,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final l in widget.store.lists)
-            ListTile(
-              title: ListDot(color: k.listColor(l.color), name: l.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              trailing: l.id == t.listId ? Icon(Icons.check_rounded, color: k.primary) : null,
-              onTap: () {
-                t.listId = l.id;
-                _save();
-                Navigator.pop(ctx);
-              },
-            ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final l in widget.store.lists)
+              ListTile(
+                title: ListDot(
+                  color: k.listColor(l.color),
+                  name: l.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                trailing: l.id == t.listId ? Icon(Icons.check_rounded, color: k.primary) : null,
+                onTap: () {
+                  t.listId = l.id;
+                  _save();
+                  Navigator.pop(ctx);
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -93,11 +100,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final removed = store.delete(t.id);
     Navigator.pop(context);
     if (removed == null) return;
-    messenger.showSnackBar(SnackBar(
-      content: Text('"${removed.title}" dihapus'),
-      duration: const Duration(seconds: 5),
-      action: SnackBarAction(label: 'Batalkan', onPressed: () => store.restore(removed)),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('"${removed.title}" dihapus'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(label: 'Batalkan', onPressed: () => store.restore(removed)),
+      ),
+    );
   }
 
   @override
@@ -114,133 +123,177 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'Tutup', onPressed: () => Navigator.pop(context)),
         actions: [IconButton(icon: const Icon(Icons.delete_outline_rounded), tooltip: 'Hapus task', onPressed: _delete)],
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 16, 32), children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          BeresCheck(
-            value: t.done,
-            label: 'Tandai selesai',
-            onChanged: (pos) {
-              final was = t.done, all = widget.store.toggleDone(t.id);
-              if (!was) CelebrationLayer.of(context).burst(pos, big: all);
-              setState(() {});
-            },
-          ),
-          Expanded(
-            child: TextField(
-              controller: _title,
-              maxLines: null,
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, height: 1.25, decoration: t.done ? TextDecoration.lineThrough : null),
-              decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.only(top: 9)),
-              onChanged: (_) => _save(),
-            ),
-          ),
-        ]),
-        Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 8),
-            BeresCard(
-              padding: EdgeInsets.zero,
-              child: Column(children: [
-                _Prop(icon: Icons.calendar_today_outlined, label: 'Tanggal', value: when, onTap: _pickDate, first: true),
-                _Prop(icon: Icons.notifications_none_rounded, label: 'Pengingat', value: describeReminders(t.reminders, capital: true), onTap: _openRepeat),
-                _Prop(icon: Icons.repeat_rounded, label: 'Ulangi', value: t.repeat.describe(), onTap: _openRepeat),
-                _Prop(
-                  icon: Icons.format_list_bulleted_rounded,
-                  label: 'List',
-                  valueWidget: ListDot(color: k.listColor(list.color), name: list.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  onTap: _pickList,
-                ),
-              ]),
-            ),
-            const SizedBox(height: 18),
-            const SectionLabel('Prioritas'),
-            Segmented<Priority>(
-              values: Priority.values,
-              labels: const ['Rendah', 'Sedang', 'Tinggi'],
-              selected: t.priority,
-              onChanged: (p) {
-                t.priority = p;
-                _save();
-              },
-            ),
-            const SizedBox(height: 18),
-            SectionLabel('Langkah', trailing: t.subtasks.isEmpty ? null : '${t.stepsDone} dari ${t.subtasks.length}'),
-            BeresCard(
-              padding: EdgeInsets.zero,
-              child: Column(children: [
-                for (final (i, s) in t.subtasks.indexed)
-                  Container(
-                    decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: k.line))),
-                    child: Row(children: [
-                      BeresCheck(
-                        size: 20,
-                        value: s.done,
-                        label: s.title,
-                        onChanged: (pos) {
-                          s.done = !s.done;
-                          if (s.done) CelebrationLayer.of(context).burst(pos, small: true);
-                          _save();
-                        },
-                      ),
-                      Expanded(
-                        child: Text(s.title,
-                            style: TextStyle(fontSize: 14, color: s.done ? k.muted : k.ink, decoration: s.done ? TextDecoration.lineThrough : null)),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.close_rounded, size: 18, color: k.muted),
-                        tooltip: 'Hapus langkah',
-                        onPressed: () {
-                          t.subtasks.remove(s);
-                          _save();
-                        },
-                      ),
-                    ]),
-                  ),
-                Container(
-                  decoration: BoxDecoration(border: t.subtasks.isEmpty ? null : Border(top: BorderSide(color: k.line))),
-                  padding: const EdgeInsets.only(left: 12, right: 12),
-                  child: Row(children: [
-                    Icon(Icons.add_rounded, size: 20, color: k.muted),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _step,
-                        style: const TextStyle(fontSize: 14),
-                        decoration: InputDecoration(border: InputBorder.none, hintText: 'Tambah langkah', hintStyle: TextStyle(color: k.muted)),
-                        onSubmitted: (v) {
-                          if (v.trim().isEmpty) return;
-                          t.subtasks.add(Subtask(id: newId(), title: v.trim()));
-                          _step.clear();
-                          _save();
-                        },
-                      ),
-                    ),
-                  ]),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 18),
-            const SectionLabel('Catatan'),
-            BeresCard(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: TextField(
-                controller: _notes,
-                maxLines: null,
-                minLines: 2,
-                style: const TextStyle(fontSize: 14, height: 1.45),
-                decoration: InputDecoration(border: InputBorder.none, hintText: 'Tulis catatan', hintStyle: TextStyle(color: k.muted)),
-                onChanged: (_) => _save(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 16, 32),
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              BeresCheck(
+                value: t.done,
+                label: 'Tandai selesai',
+                onChanged: (pos) {
+                  final was = t.done, all = widget.store.toggleDone(t.id);
+                  if (!was) CelebrationLayer.of(context).burst(pos, big: all);
+                  setState(() {});
+                },
               ),
+              Expanded(
+                child: TextField(
+                  controller: _title,
+                  maxLines: null,
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, height: 1.25, decoration: t.done ? TextDecoration.lineThrough : null),
+                  decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.only(top: 9)),
+                  onChanged: (_) => _save(),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 8),
+                BeresCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _Prop(icon: Icons.calendar_today_outlined, label: 'Tanggal', value: when, onTap: _pickDate, first: true),
+                      _Prop(
+                        icon: Icons.notifications_none_rounded,
+                        label: 'Pengingat',
+                        value: describeReminders(t.reminders, capital: true),
+                        onTap: _openRepeat,
+                      ),
+                      _Prop(icon: Icons.repeat_rounded, label: 'Ulangi', value: t.repeat.describe(), onTap: _openRepeat),
+                      _Prop(
+                        icon: Icons.format_list_bulleted_rounded,
+                        label: 'List',
+                        valueWidget: ListDot(
+                          color: k.listColor(list.color),
+                          name: list.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                        ),
+                        onTap: _pickList,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const SectionLabel('Prioritas'),
+                Segmented<Priority>(
+                  values: Priority.values,
+                  labels: const ['Rendah', 'Sedang', 'Tinggi'],
+                  selected: t.priority,
+                  onChanged: (p) {
+                    t.priority = p;
+                    _save();
+                  },
+                ),
+                const SizedBox(height: 18),
+                SectionLabel(itemWords(t).list, trailing: t.subtasks.isEmpty ? null : '${t.stepsDone} dari ${t.subtasks.length}'),
+                BeresCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final (i, s) in t.subtasks.indexed)
+                        Container(
+                          decoration: BoxDecoration(
+                            border: i == 0 ? null : Border(top: BorderSide(color: k.line)),
+                          ),
+                          child: Row(
+                            children: [
+                              BeresCheck(
+                                size: 20,
+                                value: s.done,
+                                label: s.title,
+                                onChanged: (pos) {
+                                  s.done = !s.done;
+                                  if (s.done) CelebrationLayer.of(context).burst(pos, small: true);
+                                  _save();
+                                },
+                              ),
+                              Expanded(
+                                child: Text(
+                                  s.title,
+                                  style: TextStyle(fontSize: 14, color: s.done ? k.muted : k.ink, decoration: s.done ? TextDecoration.lineThrough : null),
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(Icons.close_rounded, size: 18, color: k.muted),
+                                tooltip: 'Hapus ${itemWords(t).item}',
+                                onPressed: () {
+                                  t.subtasks.remove(s);
+                                  _save();
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: t.subtasks.isEmpty ? null : Border(top: BorderSide(color: k.line)),
+                        ),
+                        padding: const EdgeInsets.only(left: 12, right: 12),
+                        child: Row(
+                          children: [
+                            Icon(Icons.add_rounded, size: 20, color: k.muted),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: _step,
+                                style: const TextStyle(fontSize: 14),
+                                decoration: InputDecoration(
+                                  border: InputBorder.none,
+                                  hintText: 'Tambah ${itemWords(t).item}',
+                                  hintStyle: TextStyle(color: k.muted),
+                                ),
+                                onSubmitted: (v) {
+                                  if (v.trim().isEmpty) return;
+                                  t.subtasks.add(Subtask(id: newId(), title: v.trim()));
+                                  _step.clear();
+                                  _save();
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const SectionLabel('Catatan'),
+                BeresCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: TextField(
+                    controller: _notes,
+                    maxLines: null,
+                    minLines: 2,
+                    style: const TextStyle(fontSize: 14, height: 1.45),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      hintText: 'Tulis catatan',
+                      hintStyle: TextStyle(color: k.muted),
+                    ),
+                    onChanged: (_) => _save(),
+                  ),
+                ),
+              ],
             ),
-          ]),
-        ),
-      ]),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _openRepeat() async {
-    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => RepeatScreen(task: t, today: widget.store.today)));
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => RepeatScreen(task: t, today: widget.store.today),
+      ),
+    );
     if (changed == true) _save();
   }
 }
@@ -261,14 +314,23 @@ class _Prop extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: k.line))),
-        child: Row(children: [
-          Icon(icon, size: 20, color: k.muted),
-          const SizedBox(width: 12),
-          SizedBox(width: 78, child: Text(label, style: TextStyle(fontSize: 14, color: k.muted))),
-          Expanded(child: valueWidget ?? Text(value!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-          Icon(Icons.chevron_right_rounded, size: 20, color: k.muted),
-        ]),
+        decoration: BoxDecoration(
+          border: first ? null : Border(top: BorderSide(color: k.line)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: k.muted),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 78,
+              child: Text(label, style: TextStyle(fontSize: 14, color: k.muted)),
+            ),
+            Expanded(
+              child: valueWidget ?? Text(value!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 20, color: k.muted),
+          ],
+        ),
       ),
     );
   }

@@ -38,7 +38,8 @@ Future<void> main() async {
   final theme = await read('theme');
   store
     ..theme = BeresThemeId.values.asNameMap()[theme] ?? BeresThemeId.mekar
-    ..onboarded = await read('onboarded') == 'true';
+    ..onboarded = await read('onboarded') == 'true'
+    ..userName = await read('name') ?? '';
   runApp(BeresApp(store: store));
   await store.load();
 }
@@ -49,18 +50,28 @@ class BeresApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => MaterialApp(
-          title: 'Beres',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(store.theme),
-          themeAnimationDuration: const Duration(milliseconds: 500),
-          builder: (context, child) => CelebrationLayer(child: child!),
-          home: !store.loaded
-              ? const Scaffold()
-              : store.onboarded
-                  ? HomeScreen(store: store)
-                  : OnboardingScreen(store: store),
+    listenable: store,
+    builder: (context, _) => MaterialApp(
+      title: 'Beres',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(store.theme),
+      themeAnimationDuration: const Duration(milliseconds: 500),
+      builder: (context, child) => CelebrationLayer(child: child!),
+      // Ganti layar ala Ritme HR: isi baru muncul dengan fade + sedikit membesar, yang lama memudar cepat.
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 520),
+        reverseDuration: const Duration(milliseconds: 180),
+        switchInCurve: Motion.emphasized,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(a), child: child),
         ),
-      );
+        child: !store.loaded
+            ? const Scaffold(key: ValueKey('memuat'))
+            : store.onboarded
+            ? HomeScreen(key: const ValueKey('home'), store: store)
+            : OnboardingScreen(key: const ValueKey('onboarding'), store: store),
+      ),
+    ),
+  );
 }

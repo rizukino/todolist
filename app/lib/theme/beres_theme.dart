@@ -4,6 +4,36 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../domain/task.dart';
 
+/// Gerak yang sama dengan Ritme HR.
+abstract final class Motion {
+  static const emphasized = Cubic(0.2, 0.8, 0.2, 1);
+  static const fast = Duration(milliseconds: 320);
+  static const push = Duration(milliseconds: 420);
+}
+
+/// Halaman baru masuk dari kanan dengan fade; halaman di bawahnya sedikit memudar.
+class _PushTransitions extends PageTransitionsBuilder {
+  const _PushTransitions();
+
+  @override
+  Duration get transitionDuration => Motion.push;
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> a, Animation<double> b, Widget child) {
+    final inA = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(
+      opacity: Tween(begin: 1.0, end: .6).animate(CurvedAnimation(parent: b, curve: Curves.easeOut)),
+      child: SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(inA),
+        child: FadeTransition(
+          opacity: CurvedAnimation(parent: a, curve: const Interval(0, .6)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// Tiga tema Beres. Nilainya mengikuti DESIGN.md.
 enum BeresThemeId {
   mekar('Mekar', 'Perempuan'),
@@ -57,74 +87,70 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
   double get tileRadius => radius * .7;
 
   Color listColor(ListColor c) => switch (c) {
-        ListColor.primary => primary,
-        ListColor.accent => accent,
-        ListColor.tertiary => tertiary,
-        ListColor.muted => muted,
-      };
+    ListColor.primary => primary,
+    ListColor.accent => accent,
+    ListColor.tertiary => tertiary,
+    ListColor.muted => muted,
+  };
 
   static BeresTokens of(BuildContext context) => Theme.of(context).extension<BeresTokens>()!;
 
   static BeresTokens forId(BeresThemeId id) => switch (id) {
-        BeresThemeId.mekar => BeresTokens(
-            id: id,
-            bg: const Color(0xFFFFF4F3),
-            surface: Colors.white,
-            ink: const Color(0xFF4A1F3D),
-            muted: const Color(0xFF86637A),
-            primary: const Color(0xFFE5527A),
-            strong: const Color(0xFFCC3762),
-            onStrong: Colors.white,
-            accent: const Color(0xFFFFC2A1),
-            tertiary: const Color(0xFFCDB8F0),
-            line: const Color(0xFFF6DDE3),
-            late: const Color(0xFFCC3762),
-            radius: 22,
-            checkRadius: 999,
-            pill: true,
-            display: GoogleFonts.fraunces(
-              fontWeight: FontWeight.w600,
-              fontSize: 36.8,
-              height: 1,
-            ), // instance SOFT 100, WONK 1 dibundel di assets/fonts
-          ),
-        BeresThemeId.tangguh => BeresTokens(
-            id: id,
-            bg: const Color(0xFF0E1729),
-            surface: const Color(0xFF17233B),
-            ink: const Color(0xFFEAF0F8),
-            muted: const Color(0xFF9AA9C2),
-            primary: const Color(0xFF3C8CFF),
-            strong: const Color(0xFF3C8CFF),
-            onStrong: const Color(0xFF0E1729),
-            accent: const Color(0xFFFF7A1A),
-            tertiary: const Color(0xFF7FD1C7),
-            line: const Color(0xFF26344F),
-            late: const Color(0xFFFF7A1A),
-            radius: 6,
-            checkRadius: 3,
-            pill: false,
-            display: GoogleFonts.barlowCondensed(fontWeight: FontWeight.w700, fontSize: 44, height: 1),
-          ),
-        BeresThemeId.kalem => BeresTokens(
-            id: id,
-            bg: const Color(0xFFECEFE8),
-            surface: const Color(0xFFF9F9F5),
-            ink: const Color(0xFF22302A),
-            muted: const Color(0xFF5C6B61),
-            primary: const Color(0xFF5E8066),
-            strong: const Color(0xFF567A5E),
-            onStrong: Colors.white,
-            accent: const Color(0xFFE3A93E),
-            tertiary: const Color(0xFFC9B89A),
-            line: const Color(0xFFDAE0D4),
-            late: const Color(0xFF8A5F0E),
-            radius: 14,
-            checkRadius: 8,
-            pill: true,
-            display: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 33.6, height: 1, letterSpacing: -1),
-          ),
-      };
+    BeresThemeId.mekar => BeresTokens(
+      id: id,
+      bg: const Color(0xFFFFF4F3),
+      surface: Colors.white,
+      ink: const Color(0xFF4A1F3D),
+      muted: const Color(0xFF86637A),
+      primary: const Color(0xFFE5527A),
+      strong: const Color(0xFFCC3762),
+      onStrong: Colors.white,
+      accent: const Color(0xFFFFC2A1),
+      tertiary: const Color(0xFFCDB8F0),
+      line: const Color(0xFFF6DDE3),
+      late: const Color(0xFFCC3762),
+      radius: 22,
+      checkRadius: 999,
+      pill: true,
+      display: GoogleFonts.fraunces(fontWeight: FontWeight.w600, fontSize: 36.8, height: 1), // instance SOFT 100, WONK 1 dibundel di assets/fonts
+    ),
+    BeresThemeId.tangguh => BeresTokens(
+      id: id,
+      bg: const Color(0xFF0E1729),
+      surface: const Color(0xFF17233B),
+      ink: const Color(0xFFEAF0F8),
+      muted: const Color(0xFF9AA9C2),
+      primary: const Color(0xFF3C8CFF),
+      strong: const Color(0xFF3C8CFF),
+      onStrong: const Color(0xFF0E1729),
+      accent: const Color(0xFFFF7A1A),
+      tertiary: const Color(0xFF7FD1C7),
+      line: const Color(0xFF26344F),
+      late: const Color(0xFFFF7A1A),
+      radius: 6,
+      checkRadius: 3,
+      pill: false,
+      display: GoogleFonts.barlowCondensed(fontWeight: FontWeight.w700, fontSize: 44, height: 1),
+    ),
+    BeresThemeId.kalem => BeresTokens(
+      id: id,
+      bg: const Color(0xFFECEFE8),
+      surface: const Color(0xFFF9F9F5),
+      ink: const Color(0xFF22302A),
+      muted: const Color(0xFF5C6B61),
+      primary: const Color(0xFF5E8066),
+      strong: const Color(0xFF567A5E),
+      onStrong: Colors.white,
+      accent: const Color(0xFFE3A93E),
+      tertiary: const Color(0xFFC9B89A),
+      line: const Color(0xFFDAE0D4),
+      late: const Color(0xFF8A5F0E),
+      radius: 14,
+      checkRadius: 8,
+      pill: true,
+      display: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 33.6, height: 1, letterSpacing: -1),
+    ),
+  };
 
   @override
   BeresTokens copyWith() => this;
@@ -174,17 +200,23 @@ ThemeData buildTheme(BeresThemeId id) {
   return base.copyWith(
     textTheme: text,
     extensions: [k],
-    textSelectionTheme: TextSelectionThemeData(
-      cursorColor: k.primary,
-      selectionColor: k.primary.withValues(alpha: .3),
-      selectionHandleColor: k.primary,
-    ),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: k.primary, selectionColor: k.primary.withValues(alpha: .3), selectionHandleColor: k.primary),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: k.ink,
       contentTextStyle: text.bodyMedium?.copyWith(color: k.bg, fontWeight: FontWeight.w600),
       actionTextColor: k.isDark ? k.primary : k.accent,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.tileRadius)),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _PushTransitions(),
+        TargetPlatform.iOS: _PushTransitions(),
+        TargetPlatform.macOS: _PushTransitions(),
+        TargetPlatform.linux: _PushTransitions(),
+        TargetPlatform.windows: _PushTransitions(),
+        TargetPlatform.fuchsia: _PushTransitions(),
+      },
     ),
     datePickerTheme: DatePickerThemeData(backgroundColor: k.surface),
     timePickerTheme: TimePickerThemeData(backgroundColor: k.surface),

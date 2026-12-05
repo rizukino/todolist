@@ -88,50 +88,58 @@ class ProgressSignature extends StatelessWidget {
     if (k.id == BeresThemeId.tangguh) {
       return BeresCard(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (all)
-            msg
-          else
-            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text('$done', style: k.display.copyWith(fontSize: 38, height: .9, color: k.ink)),
-              const SizedBox(width: 10),
-              Expanded(child: msg),
-            ]),
-          const SizedBox(height: 8),
-          Row(children: [
-            for (var i = 0; i < total; i++)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  height: 10,
-                  margin: EdgeInsets.only(right: i == total - 1 ? 0 : 4),
-                  decoration: BoxDecoration(
-                    color: all ? k.accent : (i < done ? k.primary : k.line),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (all)
+              msg
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('$done', style: k.display.copyWith(fontSize: 38, height: .9, color: k.ink)),
+                  const SizedBox(width: 10),
+                  Expanded(child: msg),
+                ],
               ),
-          ]),
-        ]),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 0; i < total; i++)
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      height: 10,
+                      margin: EdgeInsets.only(right: i == total - 1 ? 0 : 4),
+                      decoration: BoxDecoration(color: all ? k.accent : (i < done ? k.primary : k.line), borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       );
     }
     return BeresCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(end: total == 0 ? 0 : done / total),
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeOutCubic,
-          builder: (_, v, _) => CustomPaint(
-            size: k.id == BeresThemeId.mekar ? const Size(56, 56) : const Size(60, 38),
-            painter: k.id == BeresThemeId.mekar
-                ? PetalPainter(done: done, total: total, on: k.primary, off: k.line, center: k.accent)
-                : SunArcPainter(progress: v, track: k.line, fill: k.primary, sun: k.accent),
+      child: Row(
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: total == 0 ? 0 : done / total),
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, _) => CustomPaint(
+              size: k.id == BeresThemeId.mekar ? const Size(56, 56) : const Size(60, 38),
+              painter: k.id == BeresThemeId.mekar
+                  ? PetalPainter(done: done, total: total, on: k.primary, off: k.line, center: k.accent)
+                  : SunArcPainter(progress: v, track: k.line, fill: k.primary, sun: k.accent),
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: msg),
-      ]),
+          const SizedBox(width: 12),
+          Expanded(child: msg),
+        ],
+      ),
     );
   }
 }
@@ -190,18 +198,31 @@ class ThemeMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = BeresTokens.forId(id);
     return switch (id) {
-      BeresThemeId.mekar => CustomPaint(size: const Size(32, 32), painter: PetalPainter(done: 3, total: 5, on: t.primary, off: t.line, center: t.accent)),
+      BeresThemeId.mekar => CustomPaint(
+        size: const Size(32, 32),
+        painter: PetalPainter(done: 3, total: 5, on: t.primary, off: t.line, center: t.accent),
+      ),
       BeresThemeId.tangguh => Container(
-          width: 40,
-          height: 14,
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-          decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(2)),
-          child: Row(children: [
+        width: 40,
+        height: 14,
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+        decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(2)),
+        child: Row(
+          children: [
             for (final (i, c) in [t.primary, t.primary, t.accent, t.line].indexed)
-              Expanded(child: Container(margin: EdgeInsets.only(right: i < 3 ? 1.75 : 0), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(1)))),
-          ]),
+              Expanded(
+                child: Container(
+                  margin: EdgeInsets.only(right: i < 3 ? 1.75 : 0),
+                  decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(1)),
+                ),
+              ),
+          ],
         ),
-      BeresThemeId.kalem => CustomPaint(size: const Size(40, 26), painter: SunArcPainter(progress: .6, track: t.line, fill: t.primary, sun: t.accent)),
+      ),
+      BeresThemeId.kalem => CustomPaint(
+        size: const Size(40, 26),
+        painter: SunArcPainter(progress: .6, track: t.line, fill: t.primary, sun: t.accent),
+      ),
     };
   }
 }
@@ -219,30 +240,60 @@ class Segmented<T> extends StatelessWidget {
     final k = BeresTokens.of(context);
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.line), borderRadius: BorderRadius.circular(k.controlRadius)),
-      child: Row(children: [
-        for (final (i, v) in values.indexed)
-          Expanded(
-            child: Semantics(
-              selected: v == selected,
-              button: true,
-              child: GestureDetector(
-                onTap: () => onChanged(v),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: v == selected ? k.strong : Colors.transparent,
-                    borderRadius: BorderRadius.circular(k.pill ? 999 : 4),
-                  ),
-                  child: Text(labels[i],
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: v == selected ? k.onStrong : k.muted)),
+      decoration: BoxDecoration(
+        color: k.surface,
+        border: Border.all(color: k.line),
+        borderRadius: BorderRadius.circular(k.controlRadius),
+      ),
+      // Penanda pilihan meluncur ke segmen baru (kurva Ritme HR), bukan lompat.
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: Motion.fast,
+              curve: Motion.emphasized,
+              alignment: Alignment(values.length == 1 ? 0 : -1 + 2 * values.indexOf(selected) / (values.length - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / values.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.pill ? 999 : 4)),
                 ),
               ),
             ),
           ),
-      ]),
+          Row(
+            children: [
+              for (final (i, v) in values.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: v == selected,
+                    button: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(v),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: Motion.fast,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: v == selected ? k.onStrong : k.muted,
+                              fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                            ),
+                            child: Text(labels[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -271,13 +322,10 @@ class ToggleChip extends StatelessWidget {
             border: Border.all(color: on ? k.strong : k.line),
             borderRadius: BorderRadius.circular(square ? (k.id == BeresThemeId.mekar ? 999 : k.checkRadius) : k.controlRadius),
           ),
-          child: Text(label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: on ? k.onStrong : k.ink,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              )),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? k.onStrong : k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
         ),
       ),
     );
@@ -295,10 +343,14 @@ class SectionLabel extends StatelessWidget {
     final k = BeresTokens.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-        if (trailing != null) Text(trailing!, style: TextStyle(fontSize: 13, color: k.muted)),
-      ]),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+          if (trailing != null) Text(trailing!, style: TextStyle(fontSize: 13, color: k.muted)),
+        ],
+      ),
     );
   }
 }
@@ -311,9 +363,16 @@ class ListDot extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 5),
-        Text(name, style: style),
-      ]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 5),
+      Text(name, style: style),
+    ],
+  );
 }

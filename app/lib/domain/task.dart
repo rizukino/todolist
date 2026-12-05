@@ -34,8 +34,8 @@ class Task {
     this.completedAt,
     List<Subtask>? subtasks,
     this.sortOrder = 0,
-  })  : reminders = reminders ?? {},
-        subtasks = subtasks ?? [];
+  }) : reminders = reminders ?? {},
+       subtasks = subtasks ?? [];
 
   final String id;
   String listId;
@@ -55,11 +55,9 @@ class Task {
   bool get done => completedAt != null;
   int get stepsDone => subtasks.where((s) => s.done).length;
 
-  bool isOverdue(DateTime today) =>
-      !done && dueDate != null && dateOnly(dueDate!).isBefore(dateOnly(today));
+  bool isOverdue(DateTime today) => !done && dueDate != null && dateOnly(dueDate!).isBefore(dateOnly(today));
 
-  bool isDueOnOrBefore(DateTime day) =>
-      dueDate != null && !dateOnly(dueDate!).isAfter(dateOnly(day));
+  bool isDueOnOrBefore(DateTime day) => dueDate != null && !dateOnly(dueDate!).isAfter(dateOnly(day));
 
   /// Waktu-waktu notifikasi lokal yang perlu dijadwalkan.
   List<DateTime> reminderTimes() {
@@ -102,3 +100,8 @@ List<Task> sortForToday(Iterable<Task> tasks, DateTime today) {
   });
   return list;
 }
+
+/// Isi daftar di dalam task: barang kalau belanja, kegiatan untuk yang lain.
+({String list, String item}) itemWords(Task t) => RegExp(r'belanja|beli|pasar|grocer', caseSensitive: false).hasMatch(t.title)
+    ? (list: 'Daftar belanja', item: 'barang')
+    : (list: 'Daftar kegiatan', item: 'kegiatan');

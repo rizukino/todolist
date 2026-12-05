@@ -31,8 +31,10 @@ void main() {
     });
     test('ringkasan pengingat', () {
       expect(describeReminders({ReminderOffset.min30}), '30 menit sebelumnya');
-      expect(describeReminders({ReminderOffset.day1, ReminderOffset.atDue, ReminderOffset.min10}, capital: true),
-          'Saat tenggat, 10 menit, dan 1 hari sebelumnya');
+      expect(
+        describeReminders({ReminderOffset.day1, ReminderOffset.atDue, ReminderOffset.min10}, capital: true),
+        'Saat tenggat, 10 menit, dan 1 hari sebelumnya',
+      );
       expect(describeReminders({}), 'Tanpa pengingat');
     });
     test('tanggal dan jam', () {
@@ -42,7 +44,12 @@ void main() {
   });
 
   test('RRULE bolak-balik', () {
-    for (final r in [RepeatRule.daily(2), RepeatRule.weekly({1, 7}), RepeatRule.monthly({1, 15}), const RepeatRule.none()]) {
+    for (final r in [
+      RepeatRule.daily(2),
+      RepeatRule.weekly({1, 7}),
+      RepeatRule.monthly({1, 15}),
+      const RepeatRule.none(),
+    ]) {
       expect(RepeatRule.fromRRule(r.toRRule()), r);
     }
     expect(RepeatRule.weekly({1, 7}).toRRule(), 'FREQ=WEEKLY;BYDAY=MO,SU');
@@ -62,8 +69,16 @@ void main() {
   });
 
   test('kejadian berikutnya mereset langkah dan pengingat terjadwal', () {
-    final task = Task(id: 'a', listId: 'l', title: 'Laporan', dueDate: sabtu, dueMinutes: 600,
-        repeat: RepeatRule.monthly({5}), reminders: {ReminderOffset.min30}, subtasks: [Subtask(id: 's', title: 'x', done: true)]);
+    final task = Task(
+      id: 'a',
+      listId: 'l',
+      title: 'Laporan',
+      dueDate: sabtu,
+      dueMinutes: 600,
+      repeat: RepeatRule.monthly({5}),
+      reminders: {ReminderOffset.min30},
+      subtasks: [Subtask(id: 's', title: 'x', done: true)],
+    );
     final next = task.nextOccurrence('b');
     expect(next.dueDate, DateTime(2027, 1, 5));
     expect(next.subtasks.single.done, isFalse);
