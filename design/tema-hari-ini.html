@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beres: tiga tema</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,100,1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:#EEEDF1;color:#26242B;padding:56px 24px 80px}
+.intro{max-width:1240px;margin:0 auto 48px}
+.intro h1{font-size:2.25rem;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.intro p{max-width:60ch;margin-top:10px;color:#5A5763}
+.grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;align-items:start}
+@media (max-width:1150px){.grid{grid-template-columns:1fr;max-width:400px}}
+
+/* Tema: token */
+.mekar{--bg:#FFF4F3;--surface:#FFFFFF;--ink:#4A1F3D;--muted:#86637A;--primary:#E5527A;--accent:#FFC2A1;--c3:#CDB8F0;--line:#F6DDE3;--r:22px;--cr:50%;--disp:"Fraunces",serif;--dw:600;--dsize:2.4rem;--ds:normal}
+.tangguh{--bg:#0E1729;--surface:#17233B;--ink:#EAF0F8;--muted:#9AA9C2;--primary:#3C8CFF;--accent:#FF7A1A;--c3:#7FD1C7;--line:#26344F;--r:6px;--cr:3px;--disp:"Barlow Condensed",sans-serif;--dw:700;--dsize:2.9rem;--ds:normal}
+.kalem{--bg:#ECEFE8;--surface:#F9F9F5;--ink:#22302A;--muted:#5C6B61;--primary:#5E8066;--accent:#E3A93E;--c3:#C9B89A;--line:#DAE0D4;--r:14px;--cr:8px;--disp:"Plus Jakarta Sans",sans-serif;--dw:700;--dsize:2.2rem;--ds:normal}
+
+/* Ponsel */
+.phone{width:100%;max-width:380px;margin:0 auto;aspect-ratio:9/18.5;border-radius:44px;border:10px solid #2A2930;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 60px -30px rgba(40,30,60,.45)}
+.screen{flex:1;overflow:hidden;padding:26px 18px 0;display:flex;flex-direction:column;gap:16px}
+.date{font-size:.8rem;color:var(--muted);font-weight:500}
+.title{font-family:var(--disp);font-weight:var(--dw);font-size:var(--dsize);line-height:1;letter-spacing:-.01em}
+.mekar .title{font-variation-settings:"SOFT" 100,"WONK" 1}
+.kalem .title{letter-spacing:-.03em}
+
+.sig{background:var(--surface);border-radius:var(--r);padding:14px 16px;display:flex;align-items:center;gap:14px;border:1px solid var(--line)}
+.sig p{font-size:.88rem;line-height:1.4;font-weight:600}
+.sig svg{flex:none}
+.petal{transition:fill .5s ease}
+.seg{display:flex;gap:4px;margin-top:8px}
+.seg i{flex:1;height:10px;background:var(--line);border-radius:2px;transition:background .3s}
+.seg i.on{background:var(--primary)}
+.seg.full i{background:var(--accent)}
+.count{font-family:var(--disp);font-weight:700;font-size:2.6rem;line-height:.9}
+.tangguh .sig{display:block}
+.tangguh .sig .row{display:flex;align-items:baseline;gap:10px}
+
+ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:8px}
+li{background:var(--surface);border-radius:calc(var(--r) * .7);padding:11px 12px;display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);position:relative}
+li.hi{box-shadow:inset 3px 0 0 var(--accent)}
+.tangguh li.hi{box-shadow:inset 3px 0 0 var(--accent)}
+.chk{flex:none;width:24px;height:24px;margin-top:1px;border-radius:var(--cr);border:2px solid var(--primary);background:transparent;cursor:pointer;display:grid;place-items:center;transition:background .2s}
+.chk:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chk svg{opacity:0;transition:opacity .2s}
+li.done .chk{background:var(--primary)}
+li.done .chk svg{opacity:1}
+.t{font-size:.92rem;font-weight:600;line-height:1.3}
+li.done .t{text-decoration:line-through;color:var(--muted);font-weight:500}
+.meta{font-size:.76rem;color:var(--muted);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dot{display:inline-flex;align-items:center;gap:5px}
+.dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dc)}
+.late{color:var(--primary);font-weight:600}
+.tangguh .late{color:var(--accent)}
+.kalem .late{color:#9A6B12}
+li.done .late{display:none}
+
+.add{margin:auto 0 12px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:.88rem;color:var(--muted)}
+.tangguh .add{border-radius:var(--r)}
+.add b{width:28px;height:28px;border-radius:var(--cr);background:var(--primary);color:#fff;display:grid;place-items:center;font-size:1.2rem;font-weight:500}
+.tabs{display:flex;justify-content:space-around;padding:10px 0 16px;font-size:.78rem;color:var(--muted);font-weight:600;border-top:1px solid var(--line);background:var(--surface)}
+.tabs span{padding:5px 12px}
+.tabs .on{color:var(--ink)}
+.mekar .tabs .on{background:var(--line);border-radius:999px}
+.tangguh .tabs .on{box-shadow:inset 0 -3px 0 var(--primary)}
+.kalem .tabs .on{background:radial-gradient(circle at 50% 100%,var(--primary) 2.5px,transparent 3px)}
+
+/* Partikel selebrasi */
+.p{position:absolute;pointer-events:none;width:10px;height:10px;animation:fly .8s cubic-bezier(.2,.7,.3,1) forwards}
+.mekar .p{border-radius:50% 0 50% 0}
+.tangguh .p{width:3px;height:12px;border-radius:1px}
+.kalem .p{border-radius:0 100% 0 100%;width:9px;height:9px}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+
+/* Kartu spesifikasi */
+.spec{margin-top:24px;max-width:380px;margin-inline:auto}
+.spec h2{font-size:1.6rem;line-height:1.1}
+.spec .who{color:#5A5763;margin-top:6px;font-size:.95rem}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:16px}
+.sw div{font-size:.68rem;color:#5A5763;line-height:1.3}
+.sw i{display:block;height:44px;border-radius:8px;margin-bottom:5px;border:1px solid rgba(0,0,0,.08)}
+dl{margin-top:16px;font-size:.86rem;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+dt{color:#5A5763}
+dd{margin:0;font-weight:500}
+@media (prefers-reduced-motion:reduce){.p{display:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="intro">
+  <h1>Beres, dalam tiga tema</h1>
+  <p>Layar Hari Ini yang sama, isinya sama, rasanya beda. Coba centang task di tiap ponsel untuk melihat selebrasinya, lalu centang semua.</p>
+</header>
+<main class="grid" id="grid"></main>
+
+<script>
+const tasks = [
+  {t:"Perpanjang SIM", list:"Urusan", late:true},
+  {t:"Kirim laporan bulanan ke Bu Rina", list:"Kerja", meta:["10.00","2 dari 4 langkah"], hi:true},
+  {t:"Jemput Alya les piano", list:"Keluarga", meta:["16.30"]},
+  {t:"Belanja mingguan", list:"Rumah", meta:["6 barang"]},
+  {t:"Bayar listrik", list:"Rumah", meta:["Tiap tanggal 5"], done:true},
+];
+const listColor = {Kerja:"var(--primary)", Rumah:"var(--accent)", Keluarga:"var(--c3)", Urusan:"var(--muted)"};
+
+const themes = {
+  mekar:{name:"Mekar", title:"Hari ini", who:"Lembut dan hangat, tapi tetap dewasa. Seperti buket bunga di meja kerja.",
+    add:"Tambah sesuatu buat hari ini", late:"Kelewat kemarin, nggak apa-apa kok",
+    msg:(d,n)=> d===n ? "Yay, semua beres! Kamu keren banget hari ini." : d===0 ? "Mulai dari yang kecil dulu, ya." : `${d} dari ${n} beres. Pelan-pelan, yang penting jalan.`,
+    sw:[["Kertas","#FFF4F3"],["Jambu","#E5527A"],["Persik","#FFC2A1"],["Lilac","#CDB8F0"],["Plum","#4A1F3D"]],
+    font:"Fraunces versi lembut untuk judul, Plus Jakarta Sans untuk isi", shape:"Sangat bulat, 22 px", party:"Kelopak bunga berhamburan",
+    colors:["#E5527A","#FFC2A1","#CDB8F0"]},
+  tangguh:{name:"Tangguh", title:"Misi hari ini", who:"Tegas dan fokus. Tiap task diperlakukan seperti misi yang harus tuntas.",
+    add:"Tambah misi", late:"Ketinggalan sejak kemarin",
+    msg:(d,n)=> d===n ? "Semua misi tuntas. Mantap!" : `dari ${n} misi tuntas`,
+    sw:[["Malam","#0E1729"],["Panel","#17233B"],["Listrik","#3C8CFF"],["Oranye","#FF7A1A"],["Kapur","#EAF0F8"]],
+    font:"Barlow Condensed untuk judul, Plus Jakarta Sans untuk isi", shape:"Tegas, 6 px", party:"Percikan api dari kotak centang",
+    colors:["#FF7A1A","#3C8CFF","#FFD166"]},
+  kalem:{name:"Kalem", title:"Hari ini", who:"Tenang dan lapang. Tidak ada yang berteriak, matahari yang menandai progres.",
+    add:"Tambah tugas", late:"Lewat tenggat kemarin",
+    msg:(d,n)=> d===n ? "Semua selesai. Saatnya istirahat." : `${d} dari ${n} selesai. Hari masih panjang.`,
+    sw:[["Embun","#ECEFE8"],["Sage","#5E8066"],["Matahari","#E3A93E"],["Pasir","#C9B89A"],["Hutan","#22302A"]],
+    font:"Plus Jakarta Sans untuk judul dan isi, buatan studio Jakarta", shape:"Sedang, 14 px", party:"Daun kecil melayang",
+    colors:["#5E8066","#E3A93E","#9DB8A2"]},
+};
+
+const tick = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.6 2.6L11 4.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function signature(key, d, n){
+  const th = themes[key];
+  if(key==="mekar"){
+    const petals = Array.from({length:n},(_,i)=>`<ellipse class="petal" cx="32" cy="17" rx="8" ry="14" transform="rotate(${i*360/n} 32 32)" fill="${i<d?"var(--primary)":"var(--line)"}"/>`).join("");
+    return `<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">${petals}<circle cx="32" cy="32" r="7" fill="var(--accent)"/></svg><p>${th.msg(d,n)}</p>`;
+  }
+  if(key==="tangguh"){
+    const segs = Array.from({length:n},(_,i)=>`<i class="${i<d?"on":""}"></i>`).join("");
+    const head = d===n ? `<p>${th.msg(d,n)}</p>` : `<div class="row"><span class="count">${d}</span><p>${th.msg(d,n)}</p></div>`;
+    return `${head}<div class="seg ${d===n?"full":""}">${segs}</div>`;
+  }
+  const p = d/n, a = Math.PI*(1-p), x = 32+26*Math.cos(a), y = 34-26*Math.sin(a);
+  return `<svg width="64" height="40" viewBox="0 0 64 40" aria-hidden="true">
+    <path d="M6 34 A26 26 0 0 1 58 34" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M6 34 A26 26 0 0 1 58 34" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="${p} 1"/>
+    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="var(--accent)"/></svg><p>${th.msg(d,n)}</p>`;
+}
+
+function render(key){
+  const th = themes[key];
+  const items = tasks.map((k,i)=>{
+    const meta = k.late ? `<span class="late">${th.late}</span>` : (k.meta||[]).map(m=>`<span>${m}</span>`).join("");
+    return `<li class="${k.done?"done":""} ${k.hi?"hi":""}">
+      <button class="chk" role="checkbox" aria-checked="${!!k.done}" aria-label="${k.t}" data-i="${i}">${tick}</button>
+      <div><div class="t">${k.t}</div><div class="meta"><span class="dot" style="--dc:${listColor[k.list]}">${k.list}</span>${meta}</div></div></li>`;
+  }).join("");
+  const sw = th.sw.map(([n,h])=>`<div><i style="background:${h}"></i>${n}<br>${h}</div>`).join("");
+  return `<section class="${key}">
+    <div class="phone"><div class="screen">
+      <div><div class="date">Jumat, 5 Desember</div><h3 class="title">${th.title}</h3></div>
+      <div class="sig" aria-live="polite"></div>
+      <ul>${items}</ul>
+      <div class="add"><b aria-hidden="true">+</b>${th.add}</div>
+    </div>
+    <nav class="tabs"><span class="on">Hari ini</span><span>Mendatang</span><span>List</span></nav></div>
+    <div class="spec">
+      <h2 style="font-family:var(--disp);font-weight:var(--dw);${key==="mekar"?'font-variation-settings:"SOFT" 100,"WONK" 1':""}">${th.name}</h2>
+      <p class="who">${th.who}</p>
+      <div class="sw">${sw}</div>
+      <dl><dt>Huruf</dt><dd>${th.font}</dd><dt>Sudut</dt><dd>${th.shape}</dd><dt>Selebrasi</dt><dd>${th.party}</dd></dl>
+    </div></section>`;
+}
+
+function burst(sec, el, key, count){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ph = sec.querySelector(".phone"), pr = ph.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const cx = r.left - pr.left + r.width/2, cy = r.top - pr.top + r.height/2, cols = themes[key].colors;
+  for(let i=0;i<count;i++){
+    const s = document.createElement("span"), ang = Math.random()*Math.PI*2, dist = 30+Math.random()*(count>12?120:50);
+    s.className = "p";
+    s.style.cssText = `left:${cx-5}px;top:${cy-5}px;background:${cols[i%cols.length]};--dx:${Math.cos(ang)*dist}px;--dy:${Math.sin(ang)*dist + (key==="kalem"?30:0)}px;--rot:${(Math.random()-.5)*540}deg`;
+    if(key==="tangguh") s.style.transform = `rotate(${ang*180/Math.PI+90}deg)`;
+    ph.appendChild(s); setTimeout(()=>s.remove(), 900);
+  }
+}
+
+const grid = document.getElementById("grid");
+Object.keys(themes).forEach(key=>{
+  grid.insertAdjacentHTML("beforeend", render(key));
+  const sec = grid.lastElementChild, sig = sec.querySelector(".sig");
+  const update = ()=>{ const d = sec.querySelectorAll("li.done").length; sig.innerHTML = signature(key, d, tasks.length); return d; };
+  update();
+  sec.querySelectorAll(".chk").forEach(b=>b.addEventListener("click",()=>{
+    const li = b.closest("li"), on = li.classList.toggle("done");
+    b.setAttribute("aria-checked", on);
+    const d = update();
+    if(on){ burst(sec, b, key, 10); if(d===tasks.length) burst(sec, sig, key, 28); }
+  }));
+});
+</script>
+</body>
+</html>
