@@ -38,6 +38,12 @@ Tanpa Supabase, data disimpan di perangkat (mulai dengan beberapa contoh task).
 flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_xxx
 ```
 
+APK Android (arm64, sekitar 19 MB):
+
+```bash
+flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_xxx
+```
+
 ## Status
 
 | Bagian | Status |
@@ -45,8 +51,8 @@ flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SU
 | 4 layar utama (onboarding, Hari Ini, detail, pengulangan) + Mendatang dan List | Selesai |
 | 3 tema + selebrasi (glitter, percikan las, daun) | Selesai |
 | Pengulangan, pengingat (teks dan jadwal), urutan Hari Ini, undo hapus | Selesai, dites |
-| Simpan ke Supabase + RLS | Selesai, RLS dites di Postgres lokal |
+| Simpan ke Supabase + RLS | Selesai, dites di proyek Supabase asli (user lain tidak bisa melihat atau mengubah data) |
 | Login Google / Apple / email, hapus akun | Belum |
 | Notifikasi lokal untuk pengingat | Belum (jadwalnya sudah dihitung: `Task.reminderTimes()`) |
-| Mode offline + sync | Belum (saat ini langsung ke server) |
+| Mode offline + sync | Sebagian: kalau tidak bisa tersambung saat dibuka, aplikasi memakai data di perangkat. Sync dua arah belum |
 | Ganti tema dari Pengaturan | Belum (sekarang lewat onboarding) |

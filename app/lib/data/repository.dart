@@ -231,3 +231,30 @@ Task taskFromJson(Map<String, dynamic> m) => Task(
           Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false),
       ],
     );
+
+/// Pakai [primary] (Supabase); kalau gagal tersambung saat dibuka (misal offline),
+/// pindah ke [fallback] di perangkat supaya aplikasi tetap bisa dipakai.
+class FallbackRepository implements TaskRepository {
+  FallbackRepository(this.primary, this.fallback, {this.timeout = const Duration(seconds: 10)});
+  final TaskRepository primary, fallback;
+  final Duration timeout;
+  late TaskRepository _active = primary;
+
+  bool get usingFallback => identical(_active, fallback);
+
+  @override
+  Future<(List<TaskList>, List<Task>)> load() async {
+    try {
+      return await primary.load().timeout(timeout);
+    } catch (_) {
+      _active = fallback;
+      return fallback.load();
+    }
+  }
+
+  @override
+  Future<void> upsert(Task task) => _active.upsert(task);
+
+  @override
+  Future<void> delete(String taskId) => _active.delete(taskId);
+}

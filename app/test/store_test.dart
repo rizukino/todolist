@@ -1,6 +1,7 @@
 import 'package:beres/data/repository.dart';
 import 'package:beres/data/store.dart';
 import 'package:beres/domain/recurrence.dart';
+import 'package:beres/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -61,4 +62,21 @@ void main() {
   test('lewat tenggat dihitung dalam hari', () {
     expect(store.daysLate(store.todayTasks.first), 1);
   });
+
+  test('kalau Supabase gagal dibuka, pakai data di perangkat', () async {
+    final repo = FallbackRepository(_Broken(), InMemoryRepository(clock: () => now));
+    final s = BeresStore(repo, clock: () => now);
+    await s.load();
+    expect(repo.usingFallback, isTrue);
+    expect(s.todayTasks, hasLength(5));
+  });
+}
+
+class _Broken implements TaskRepository {
+  @override
+  Future<(List<TaskList>, List<Task>)> load() => Future.error(Exception('offline'));
+  @override
+  Future<void> upsert(Task task) async {}
+  @override
+  Future<void> delete(String taskId) async {}
 }

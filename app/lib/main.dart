@@ -21,11 +21,15 @@ Future<void> main() async {
 
   TaskRepository repo = LocalRepository(prefs);
   if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
-    await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseAnonKey);
-    final auth = Supabase.instance.client.auth;
-    // Sementara: akun anonim. Login Google/Apple/email menyusul dan ditautkan ke akun ini.
-    if (auth.currentUser == null) await auth.signInAnonymously();
-    repo = SupabaseRepository(Supabase.instance.client);
+    try {
+      await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseAnonKey);
+      final auth = Supabase.instance.client.auth;
+      // Sementara: akun anonim. Login Google/Apple/email menyusul dan ditautkan ke akun ini.
+      if (auth.currentUser == null) await auth.signInAnonymously().timeout(const Duration(seconds: 10));
+      repo = FallbackRepository(SupabaseRepository(Supabase.instance.client), repo);
+    } catch (_) {
+      // Offline saat pertama buka: tetap jalan dengan data di perangkat.
+    }
   }
 
   final store = BeresStore(repo, persist: (k, v) => prefs.setString(k, v));
