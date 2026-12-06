@@ -53,7 +53,13 @@ Future<void> main() async {
     ..onboarded = await read('onboarded') == 'true'
     ..userName = await read('name') ?? ''
     ..loadFocusAudio(await read('focus_audio'))
-    ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'), moodsJson: await read('moods_v1'));
+    ..loadExtras(
+      habitsJson: await read('habits_v1'),
+      focusJson: await read('focus_v1'),
+      moodsJson: await read('moods_v1'),
+      bodyJson: await read('body_v1'),
+      dismissJson: await read('dismiss_v1'),
+    );
   runApp(BeresApp(store: store));
   await store.load();
   HomeWidgetSync(store); // widget layar utama Android; di platform lain tidak melakukan apa-apa

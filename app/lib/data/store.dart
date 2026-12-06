@@ -7,6 +7,7 @@ import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
 import '../domain/streak.dart';
 import '../domain/task.dart';
+import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
 import 'repository.dart';
 
@@ -35,6 +36,13 @@ class BeresStore extends ChangeNotifier {
 
   /// Mood per hari: 1 (paling berat) sampai 5 (paling baik).
   final Map<DateTime, int> moods = {};
+
+  /// Catatan badan per hari (makan, air, tidur, langkah).
+  final Map<DateTime, BodyDay> body = {};
+
+  /// Kartu yang ditutup hari ini ('geser', 'napas', 'minum', ...). Berlaku sampai ganti hari.
+  final Set<String> _dismissed = {};
+  DateTime? _dismissedOn;
 
   /// Task berulang yang dicentang -> id kejadian berikutnya yang dibuat, supaya bisa dibatalkan.
   final Map<String, String> _spawned = {};
@@ -287,9 +295,11 @@ class BeresStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson}) {
+  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson, String? bodyJson, String? dismissJson}) {
     habits.clear();
     _loadMoods(moodsJson);
+    _loadBody(bodyJson);
+    _loadDismissed(dismissJson);
     List<T>? decode<T>(String? raw, T Function(Map<String, dynamic>) f, String key) {
       if (raw == null) return null;
       try {
@@ -359,6 +369,117 @@ class BeresStore extends ChangeNotifier {
     } catch (_) {
       persist?.call('moods_v1_rusak', raw);
     }
+  }
+
+  // ---------- Badan, beban, saran ----------
+
+  BodyDay bodyOn(DateTime day) => body[dateOnly(day)] ?? BodyDay();
+
+  /// Ubah catatan badan [day] (hanya hari ini atau yang sudah lewat).
+  void updateBody(DateTime day, void Function(BodyDay b) change) {
+    final d = dateOnly(day);
+    if (d.isAfter(today)) return;
+    final b = body[d] ?? BodyDay();
+    change(b);
+    b.water = b.water.clamp(0, 30);
+    b.isEmpty ? body.remove(d) : body[d] = b;
+    _saveBody();
+    notifyListeners();
+  }
+
+  void _saveBody() => persist?.call('body_v1', jsonEncode({for (final e in body.entries) e.key.toIso8601String().substring(0, 10): e.value.toJson()}));
+
+  void _loadBody(String? raw) {
+    body.clear();
+    if (raw == null) return;
+    try {
+      for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries) {
+        try {
+          final b = BodyDay.fromJson(e.value as Map<String, dynamic>);
+          if (!b.isEmpty) body[DateTime.parse(e.key)] = b;
+        } catch (_) {}
+      }
+    } catch (_) {
+      persist?.call('body_v1_rusak', raw);
+    }
+  }
+
+  /// Beban tugas terbuka yang jatuh tempo sampai hari ini.
+  double get todayLoad => dayLoad(todayTasks, today);
+  LoadLevel get todayLevel => loadLevel(todayLoad);
+
+  /// Beban yang direncanakan untuk [day] (semua tugas bertenggat hari itu, dihitung seolah belum beres). Untuk pola.
+  double plannedLoadOn(DateTime day) =>
+      _tasks.where((t) => t.dueDate != null && dateOnly(t.dueDate!) == dateOnly(day)).fold(0.0, (a, t) => a + taskLoad(t, day, ignoreDone: true));
+
+  List<MoodPattern> get patterns => findPatterns(today: today, moods: moods, body: body, focus: focus, loadOn: plannedLoadOn);
+
+  bool isDismissed(String key) => _dismissedOn == today && _dismissed.contains(key);
+
+  void dismiss(String key) {
+    if (_dismissedOn != today) {
+      _dismissed.clear();
+      _dismissedOn = today;
+    }
+    _dismissed.add(key);
+    persist?.call('dismiss_v1', jsonEncode({'d': today.toIso8601String().substring(0, 10), 'k': _dismissed.toList()}));
+    notifyListeners();
+  }
+
+  void _loadDismissed(String? raw) {
+    _dismissed.clear();
+    _dismissedOn = null;
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      _dismissedOn = DateTime.parse(m['d'] as String);
+      _dismissed.addAll((m['k'] as List).whereType<String>());
+    } catch (_) {}
+  }
+
+  /// Tawaran hari berat: tugas yang bisa digeser, atau kosong kalau tidak perlu ditawarkan.
+  List<Task> get heavyDayOffer {
+    final m = moodOn(today);
+    if (m == null || m > 2 || isDismissed('geser') || todayLevel != LoadLevel.padat) return const [];
+    return tasksToShift(todayTasks, today);
+  }
+
+  /// Saran kecil hari ini, atau null.
+  Nudge? nudgeNow() => pickNudge(
+    now: _clock(),
+    mood: moodOn(today),
+    body: body[today],
+    load: todayLevel,
+    focusedToday: focusMinutesOn(today) > 0,
+    dismissed: {
+      for (final n in Nudge.values)
+        if (isDismissed(n.name)) n,
+    },
+  );
+
+  /// Geser tugas ke besok (jam tetap). Mengembalikan tenggat lama untuk [undoShift].
+  Map<String, DateTime?> shiftToTomorrow(Iterable<Task> tasks) {
+    final before = <String, DateTime?>{};
+    final tomorrow = today.add(const Duration(days: 1));
+    for (final t in tasks) {
+      final x = byId(t.id);
+      if (x == null || x.done) continue;
+      before[x.id] = x.dueDate;
+      x.dueDate = tomorrow;
+      _sync(repo.upsert(x));
+    }
+    notifyListeners();
+    return before;
+  }
+
+  void undoShift(Map<String, DateTime?> before) {
+    for (final e in before.entries) {
+      final x = byId(e.key);
+      if (x == null) continue;
+      x.dueDate = e.value;
+      _sync(repo.upsert(x));
+    }
+    notifyListeners();
   }
 
   List<Habit> _sampleHabits() {
