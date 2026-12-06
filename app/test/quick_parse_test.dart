@@ -53,6 +53,16 @@ void main() {
     expect(rupiah(284000), 'Rp 284.000');
   });
 
+  test('harga raksasa atau 0 tidak meluap atau melempar FormatException', () {
+    const d25 = 'Beras 9999999999999999999999999';
+    expect(splitPrice(d25), (d25, null));
+    const jt16 = 'Rumah 9999999999999999jt';
+    expect(splitPrice(jt16), (jt16, null));
+    expect(splitPrice('Mobil 1000000jt'), ('Mobil 1000000jt', null));
+    expect(splitPrice('Emas 999999jt'), ('Emas', 999999000000));
+    expect(splitPrice('Air 0rb'), ('Air 0rb', null));
+  });
+
   test('streak kebiasaan', () {
     final d = DateTime(2026, 12, 5);
     final h = Habit(

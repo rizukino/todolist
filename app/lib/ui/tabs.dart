@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
@@ -246,6 +247,7 @@ class _CalendarViewState extends State<CalendarView> {
             TextField(
               controller: c,
               autofocus: true,
+              inputFormatters: [LengthLimitingTextInputFormatter(500)],
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => save(ctx),
               decoration: const InputDecoration(hintText: 'Misal: rapat vendor jam 10'),
@@ -273,11 +275,11 @@ class _CalendarViewState extends State<CalendarView> {
 /// Timer fokus hidup di HomeScreen, supaya tetap jalan saat pindah tab.
 class FocusTimer extends ChangeNotifier {
   int minutes = 25;
-  String? taskTitle;
+  String? taskId;
   DateTime? _endsAt;
   Duration? _pausedLeft;
   Timer? _tick;
-  void Function(int minutes, String? task)? onDone;
+  void Function(int minutes, String? taskId)? onDone;
 
   bool get running => _endsAt != null;
   bool get paused => _pausedLeft != null;
@@ -297,8 +299,8 @@ class FocusTimer extends ChangeNotifier {
     return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
   }
 
-  void setTask(String? t) {
-    taskTitle = t;
+  void setTask(String? id) {
+    taskId = id;
     notifyListeners();
   }
 
@@ -337,8 +339,9 @@ class FocusTimer extends ChangeNotifier {
   }
 
   void _finish() {
+    final id = taskId;
     stop();
-    onDone?.call(minutes, taskTitle);
+    onDone?.call(minutes, id);
   }
 
   @override
@@ -357,11 +360,12 @@ class FocusView extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     return ListenableBuilder(
-      listenable: timer,
+      listenable: Listenable.merge([timer, store]),
       builder: (context, _) {
         final today = store.today;
         final sessions = store.focus.where((f) => dateOnly(f.end) == today).toList().reversed.toList();
         final open = store.openTasks.take(12).toList();
+        final selectedId = open.any((t) => t.id == timer.taskId) ? timer.taskId : null;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
           children: [
@@ -413,14 +417,14 @@ class FocusView extends StatelessWidget {
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String?>(
                   isExpanded: true,
-                  value: open.any((t) => t.title == timer.taskTitle) ? timer.taskTitle : null,
+                  value: selectedId,
                   hint: Text('Pilih tugas (opsional)', style: TextStyle(color: k.muted)),
                   dropdownColor: k.surface,
                   items: [
                     const DropdownMenuItem<String?>(value: null, child: Text('Tanpa tugas')),
                     for (final t in open)
                       DropdownMenuItem<String?>(
-                        value: t.title,
+                        value: t.id,
                         child: Text(t.title, overflow: TextOverflow.ellipsis),
                       ),
                   ],
@@ -943,6 +947,7 @@ class MeView extends StatelessWidget {
 /// Ganti gender (gaya bahasa) tanpa mengubah tema.
 Future<void> _pickGender(BuildContext context, BeresStore store) => showModalBottomSheet<void>(
   context: context,
+  backgroundColor: BeresTokens.of(context).surface,
   showDragHandle: true,
   builder: (ctx) {
     final k = BeresTokens.of(ctx);

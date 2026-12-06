@@ -5,8 +5,11 @@ import 'package:beres/domain/task.dart';
 import 'package:beres/theme/beres_theme.dart';
 import 'package:beres/theme/copy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
   late BeresStore store;
   final now = DateTime(2026, 12, 5, 8);
 
@@ -22,12 +25,17 @@ void main() {
     expect(today.last.done, isTrue);
   });
 
-  test('centang task berulang membuat kejadian berikutnya; batal centang menghapusnya', () {
+  test('centang task berulang membuat kejadian berikutnya dengan UUID v4 valid; batal centang menghapusnya', () {
+    final uuidV4 = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
     final laporan = store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim laporan'));
     store.toggleDone(laporan.id);
     final next = store.tasksIn('kerja').where((t) => !t.done).single;
     expect(next.dueDate, DateTime(2027, 1, 5));
     expect(next.subtasks.every((s) => !s.done), isTrue);
+    expect(uuidV4.hasMatch(next.id), isTrue);
+    for (final s in next.subtasks) {
+      expect(uuidV4.hasMatch(s.id), isTrue);
+    }
 
     store.toggleDone(laporan.id);
     expect(store.tasksIn('kerja').where((t) => t.dueDate == DateTime(2027, 1, 5)), isEmpty);
@@ -98,12 +106,14 @@ void main() {
     expect(reopened.tasksIn('kerja').where((t) => t.title == laporan.title && !t.done), hasLength(1));
   });
 
-  test('data kebiasaan yang rusak tidak menghentikan aplikasi; cadangannya disimpan', () {
+  test('data kebiasaan yang rusak tidak menghentikan aplikasi; cadangannya disimpan dan direset', () {
     final saved = <String, String>{};
     final s = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => saved[k] = v)..loadExtras(habitsJson: '[{"id":', focusJson: 'x');
     expect(s.habits, isEmpty);
     expect(s.focus, isEmpty);
     expect(saved['habits_v1_rusak'], '[{"id":');
+    expect(saved['focus_v1_rusak'], 'x');
+    expect(saved['focus_v1'], '[]');
   });
 
   test('hapus kebiasaan bisa dibatalkan di posisi semula', () {

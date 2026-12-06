@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
@@ -23,14 +24,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0, _prev = 0;
   final _add = TextEditingController();
+  final _addFocus = FocusNode();
   final _timer = FocusTimer();
 
   @override
   void initState() {
     super.initState();
     _add.addListener(() => setState(() {}));
-    _timer.onDone = (min, task) {
-      widget.store.addFocus(min, taskTitle: task);
+    _timer.onDone = (min, taskId) {
+      final title = taskId == null ? null : widget.store.byId(taskId)?.title;
+      widget.store.addFocus(min, taskTitle: title);
       if (!mounted) return;
       final size = MediaQuery.sizeOf(context);
       CelebrationLayer.of(context).burst(Offset(size.width / 2, size.height / 3), big: true);
@@ -41,8 +44,19 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _add.dispose();
+    _addFocus.dispose();
     _timer.dispose();
     super.dispose();
+  }
+
+  void _submitQuick() {
+    final v = _add.text;
+    if (v.trim().isEmpty) {
+      _addFocus.requestFocus();
+      return;
+    }
+    widget.store.addQuick(v);
+    _add.clear();
   }
 
   void _go(int i) => setState(() {
@@ -55,125 +69,144 @@ class _HomeScreenState extends State<HomeScreen> {
     final k = BeresTokens.of(context);
     final copy = BeresCopy.of(k.voice);
     final store = widget.store;
-    final preview = _add.text.trim().isEmpty ? const <String>[] : parseQuick(_add.text, DateTime.now()).chips(store.today);
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              // Isi tab bergeser sedikit ke arah tab yang dituju sambil fade (gaya Ritme HR).
-              // Antar tab bergeser seperti halaman: yang baru masuk dari arah tab tujuan, yang lama keluar ke sisi lain.
-              child: ClipRect(
-                child: AnimatedSwitcher(
-                  duration: context.motion(const Duration(milliseconds: 380)),
-                  switchInCurve: Motion.emphasized,
-                  switchOutCurve: Motion.emphasized.flipped,
-                  layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
-                  transitionBuilder: (child, a) {
-                    final incoming = child.key == ValueKey(_tab);
-                    final dir = (_tab >= _prev ? 1.0 : -1.0) * (incoming ? 1 : -1);
-                    return SlideTransition(
-                      position: Tween(begin: Offset(dir, 0), end: Offset.zero).animate(a),
-                      child: child,
-                    );
-                  },
-                  child: KeyedSubtree(
-                    key: ValueKey(_tab),
-                    child: switch (_tab) {
-                      0 => _TodayView(store: store),
-                      1 => CalendarView(store: store),
-                      2 => FocusView(store: store, timer: _timer),
-                      3 => HabitsView(store: store),
-                      _ => MeView(store: store),
-                    },
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final preview = _add.text.trim().isEmpty ? const <String>[] : parseQuick(_add.text, DateTime.now()).chips(store.today);
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: CenteredBody(
+                    // Isi tab bergeser sedikit ke arah tab yang dituju sambil fade (gaya Ritme HR).
+                    // Antar tab bergeser seperti halaman: yang baru masuk dari arah tab tujuan, yang lama keluar ke sisi lain.
+                    child: ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: context.motion(const Duration(milliseconds: 380)),
+                        switchInCurve: Motion.emphasized,
+                        switchOutCurve: Motion.emphasized.flipped,
+                        layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
+                        transitionBuilder: (child, a) {
+                          final incoming = child.key == ValueKey(_tab);
+                          final dir = (_tab >= _prev ? 1.0 : -1.0) * (incoming ? 1 : -1);
+                          return SlideTransition(
+                            position: Tween(begin: Offset(dir, 0), end: Offset.zero).animate(a),
+                            child: child,
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(_tab),
+                          child: switch (_tab) {
+                            0 => _TodayView(store: store),
+                            1 => CalendarView(store: store),
+                            2 => FocusView(store: store, timer: _timer),
+                            3 => HabitsView(store: store),
+                            _ => MeView(store: store),
+                          },
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            AnimatedSize(
-              duration: Motion.fast,
-              curve: Motion.emphasized,
-              alignment: Alignment.bottomCenter,
-              child: _tab != 0
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Pratinjau hasil membaca kalimat: tanggal, jam, ulangi, list.
-                          AnimatedSize(
-                            duration: Motion.fast,
-                            curve: Motion.emphasized,
-                            child: preview.isEmpty
-                                ? const SizedBox(width: double.infinity)
-                                : Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        for (final c in preview)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(color: k.line, borderRadius: BorderRadius.circular(k.controlRadius)),
-                                            child: Text(
-                                              c,
-                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.ink),
+                CenteredBody(
+                  alignment: Alignment.bottomCenter,
+                  child: AnimatedSize(
+                    duration: Motion.fast,
+                    curve: Motion.emphasized,
+                    alignment: Alignment.bottomCenter,
+                    child: _tab != 0
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Pratinjau hasil membaca kalimat: tanggal, jam, ulangi, list.
+                                AnimatedSize(
+                                  duration: Motion.fast,
+                                  curve: Motion.emphasized,
+                                  child: preview.isEmpty
+                                      ? const SizedBox(width: double.infinity)
+                                      : Padding(
+                                          padding: const EdgeInsets.only(bottom: 6),
+                                          child: Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            children: [
+                                              for (final c in preview)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                  decoration: BoxDecoration(color: k.line, borderRadius: BorderRadius.circular(k.controlRadius)),
+                                                  child: Text(
+                                                    c,
+                                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.ink),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
+                                  decoration: BoxDecoration(
+                                    color: k.surface,
+                                    border: Border.all(color: k.line),
+                                    borderRadius: BorderRadius.circular(k.controlRadius),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Semantics(
+                                        button: true,
+                                        label: 'Tambah tugas',
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: _submitQuick,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 8),
+                                            child: Container(
+                                              width: 28,
+                                              height: 28,
+                                              decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.checkRadius.clamp(0, 14))),
+                                              child: Icon(Icons.add_rounded, size: 18, color: k.onStrong),
                                             ),
                                           ),
-                                      ],
-                                    ),
-                                  ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
-                            decoration: BoxDecoration(
-                              color: k.surface,
-                              border: Border.all(color: k.line),
-                              borderRadius: BorderRadius.circular(k.controlRadius),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.checkRadius.clamp(0, 14))),
-                                  child: Icon(Icons.add_rounded, size: 18, color: k.onStrong),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _add,
-                                    textInputAction: TextInputAction.done,
-                                    decoration: InputDecoration(
-                                      border: InputBorder.none,
-                                      hintText: copy.addHint,
-                                      hintStyle: TextStyle(color: k.muted, fontSize: 14),
-                                    ),
-                                    style: const TextStyle(fontSize: 14),
-                                    onSubmitted: (v) {
-                                      if (v.trim().isEmpty) return;
-                                      store.addQuick(v);
-                                      _add.clear();
-                                    },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _add,
+                                          focusNode: _addFocus,
+                                          inputFormatters: [LengthLimitingTextInputFormatter(500)],
+                                          textInputAction: TextInputAction.done,
+                                          decoration: InputDecoration(
+                                            border: InputBorder.none,
+                                            hintText: copy.addHint,
+                                            hintStyle: TextStyle(color: k.muted, fontSize: 14),
+                                          ),
+                                          style: const TextStyle(fontSize: 14),
+                                          onSubmitted: (_) => _submitQuick(),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: _timer,
+                  builder: (context, _) => _TabBar(index: _tab, onTap: _go, timerLabel: _timer.active ? _timer.label : null),
+                ),
+              ],
             ),
-            ListenableBuilder(
-              listenable: _timer,
-              builder: (context, _) => _TabBar(index: _tab, onTap: _go, timerLabel: _timer.active ? _timer.label : null),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -196,60 +229,64 @@ class _TabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: k.surface,
         border: Border(top: BorderSide(color: k.line)),
       ),
       padding: EdgeInsets.only(top: 6, bottom: 6 + MediaQuery.paddingOf(context).bottom),
       // Satu penanda yang meluncur ke tab yang dipilih (pegas seperti Ritme HR).
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final slot = box.maxWidth / _items.length, bar = k.id == BeresThemeId.tangguh;
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration: context.motion(Motion.slide),
-                curve: Motion.spring,
-                left: slot * index + (slot - 52) / 2,
-                top: bar ? 0 : 4,
-                width: 52,
-                height: bar ? 3 : 30,
-                child: AnimatedOpacity(
-                  duration: Motion.fast,
-                  opacity: index == 2 ? 0 : 1, // tab Fokus punya tombolnya sendiri
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: switch (k.id) {
-                        BeresThemeId.mekar => k.line,
-                        BeresThemeId.tangguh => k.primary,
-                        BeresThemeId.kalem => k.primary.withValues(alpha: .14),
-                      },
-                      borderRadius: BorderRadius.circular(k.pill ? 999 : (bar ? 2 : 10)),
+      child: CenteredBody(
+        alignment: Alignment.center,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final slot = box.maxWidth / _items.length, bar = k.id == BeresThemeId.tangguh;
+            return Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: context.motion(Motion.slide),
+                  curve: Motion.spring,
+                  left: slot * index + (slot - 52) / 2,
+                  top: bar ? 0 : 4,
+                  width: 52,
+                  height: bar ? 3 : 30,
+                  child: AnimatedOpacity(
+                    duration: Motion.fast,
+                    opacity: index == 2 ? 0 : 1, // tab Fokus punya tombolnya sendiri
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: switch (k.id) {
+                          BeresThemeId.mekar => k.line,
+                          BeresThemeId.tangguh => k.primary,
+                          BeresThemeId.kalem => k.primary.withValues(alpha: .14),
+                        },
+                        borderRadius: BorderRadius.circular(k.pill ? 999 : (bar ? 2 : 10)),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  for (final (i, (label, icon)) in _items.indexed)
-                    Expanded(
-                      child: Semantics(
-                        selected: i == index,
-                        button: true,
-                        label: i == 2 && timerLabel != null ? 'Fokus, sisa $timerLabel' : label,
-                        excludeSemantics: true,
-                        child: InkWell(
-                          onTap: () => onTap(i),
-                          borderRadius: BorderRadius.circular(k.radius),
-                          child: i == 2 ? _center(k, icon) : _item(context, k, i, label, icon),
+                Row(
+                  children: [
+                    for (final (i, (label, icon)) in _items.indexed)
+                      Expanded(
+                        child: Semantics(
+                          selected: i == index,
+                          button: true,
+                          label: i == 2 && timerLabel != null ? 'Fokus, sisa $timerLabel' : label,
+                          excludeSemantics: true,
+                          child: InkWell(
+                            onTap: () => onTap(i),
+                            borderRadius: BorderRadius.circular(k.radius),
+                            child: i == 2 ? _center(k, icon) : _item(context, k, i, label, icon),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -473,24 +510,26 @@ class ListTasksScreen extends StatelessWidget {
     final k = BeresTokens.of(context);
     return Scaffold(
       appBar: AppBar(backgroundColor: k.bg, surfaceTintColor: Colors.transparent),
-      body: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final tasks = sortForToday(store.tasksIn(list.id), store.today);
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
-              Text(list.name, style: k.display.copyWith(color: k.ink)),
-              const SizedBox(height: 16),
-              if (tasks.isEmpty) Text('Belum ada task di list ini.', style: TextStyle(color: k.muted)),
-              for (final t in tasks)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  child: TaskTile(store: store, task: t),
-                ),
-            ],
-          );
-        },
+      body: CenteredBody(
+        child: ListenableBuilder(
+          listenable: store,
+          builder: (context, _) {
+            final tasks = sortForToday(store.tasksIn(list.id), store.today);
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                Text(list.name, style: k.display.copyWith(color: k.ink)),
+                const SizedBox(height: 16),
+                if (tasks.isEmpty) Text('Belum ada task di list ini.', style: TextStyle(color: k.muted)),
+                for (final t in tasks)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: TaskTile(store: store, task: t),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

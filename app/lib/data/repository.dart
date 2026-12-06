@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -109,28 +110,57 @@ class InMemoryRepository implements TaskRepository {
 class SupabaseRepository implements TaskRepository {
   SupabaseRepository(this.client);
   final SupabaseClient client;
+  String? _inboxId;
 
-  String get _uid => client.auth.currentUser!.id;
+  Future<String> _ensureUid() async {
+    if (client.auth.currentUser == null) {
+      await client.auth.signInAnonymously().timeout(const Duration(seconds: 10));
+    }
+    return client.auth.currentUser!.id;
+  }
+
+  Future<String> _resolveListId(String listId, String uid) async {
+    if (listId != 'inbox') return listId;
+    if (_inboxId != null) return _inboxId!;
+    final rows = await client.from('lists').select('id').eq('is_inbox', true).isFilter('archived_at', null).limit(1);
+    if (rows.isNotEmpty) return _inboxId = rows.first['id'] as String;
+    final id = newId();
+    await client.from('lists').insert({'id': id, 'owner_id': uid, 'name': 'Inbox', 'color': 'muted', 'is_inbox': true});
+    return _inboxId = id;
+  }
 
   @override
   Future<(List<TaskList>, List<Task>)> load() async {
+    final uid = await _ensureUid();
+    final colorMap = ListColor.values.asNameMap();
     final listRows = await client.from('lists').select().isFilter('archived_at', null).order('sort_order');
-    var lists = [
-      for (final r in listRows)
-        TaskList(
-          id: r['id'] as String,
-          name: r['name'] as String,
-          color: ListColor.values.byName(r['color'] as String? ?? 'primary'),
-          isInbox: r['is_inbox'] as bool? ?? false,
-        ),
-    ];
+    var lists = <TaskList>[];
+    for (final r in listRows) {
+      try {
+        lists.add(
+          TaskList(
+            id: r['id'] as String,
+            name: r['name'] as String,
+            color: colorMap[r['color'] as String? ?? ''] ?? ListColor.primary,
+            isInbox: r['is_inbox'] as bool? ?? false,
+          ),
+        );
+      } catch (_) {}
+    }
     if (lists.isEmpty) {
       final inbox = TaskList(id: newId(), name: 'Inbox', color: ListColor.muted, isInbox: true);
-      await client.from('lists').insert({'id': inbox.id, 'owner_id': _uid, 'name': inbox.name, 'color': 'muted', 'is_inbox': true});
+      await client.from('lists').insert({'id': inbox.id, 'owner_id': uid, 'name': inbox.name, 'color': 'muted', 'is_inbox': true});
       lists = [inbox];
     }
+    _inboxId = lists.where((l) => l.isInbox).firstOrNull?.id ?? lists.first.id;
     final rows = await client.from('tasks').select('*, subtasks(*)').isFilter('deleted_at', null);
-    return (lists, [for (final r in rows) _fromRow(r)]);
+    final tasks = <Task>[];
+    for (final r in rows) {
+      try {
+        tasks.add(_fromRow(r));
+      } catch (_) {}
+    }
+    return (lists, tasks);
   }
 
   /// False kalau migrasi kolom harga/budget belum dijalankan di Supabase.
@@ -163,11 +193,13 @@ class SupabaseRepository implements TaskRepository {
   }
 
   Future<void> _upsert(Task t, {required bool withPrices}) async {
+    final uid = await _ensureUid();
+    final listId = await _resolveListId(t.listId, uid);
     await client.from('tasks').upsert({
       if (withPrices) 'budget': t.budget,
       'id': t.id,
-      'owner_id': _uid,
-      'list_id': t.listId,
+      'owner_id': uid,
+      'list_id': listId,
       'title': t.title,
       'notes': t.notes,
       'priority': t.priority.index,
@@ -184,7 +216,7 @@ class SupabaseRepository implements TaskRepository {
     if (t.subtasks.isNotEmpty) {
       await client.from('subtasks').upsert([
         for (final (i, s) in t.subtasks.indexed)
-          {'id': s.id, 'task_id': t.id, 'owner_id': _uid, 'title': s.title, 'is_done': s.done, 'sort_order': i, if (withPrices) 'price': s.price},
+          {'id': s.id, 'task_id': t.id, 'owner_id': uid, 'title': s.title, 'is_done': s.done, 'sort_order': i, if (withPrices) 'price': s.price},
       ]);
     }
     final gone = client.from('subtasks').delete().eq('task_id', t.id);
@@ -192,23 +224,32 @@ class SupabaseRepository implements TaskRepository {
   }
 
   @override
-  Future<void> delete(String taskId) =>
-      _serial(taskId, () => client.from('tasks').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', taskId));
+  Future<void> delete(String taskId) => _serial(taskId, () async {
+    await _ensureUid();
+    await client.from('tasks').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', taskId);
+  });
 
   Task _fromRow(Map<String, dynamic> r) {
-    final subs = (r['subtasks'] as List? ?? [])..sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
+    final remMap = ReminderOffset.values.asNameMap();
+    final subs = [
+      for (final s in (r['subtasks'] as List? ?? const []))
+        if (s is Map<String, dynamic> && s['id'] is String && s['title'] is String) s,
+    ]..sort((a, b) => ((a['sort_order'] as num?)?.toInt() ?? 0).compareTo(((b['sort_order'] as num?)?.toInt() ?? 0)));
     return Task(
       id: r['id'] as String,
       listId: r['list_id'] as String,
       title: r['title'] as String,
       notes: r['notes'] as String? ?? '',
-      priority: Priority.values[r['priority'] as int? ?? 1],
-      dueDate: r['due_date'] == null ? null : DateTime.parse(r['due_date'] as String),
-      dueMinutes: r['due_minutes'] as int?,
-      reminders: {for (final n in (r['reminders'] as List? ?? [])) ReminderOffset.values.byName(n as String)},
-      repeat: RepeatRule.fromRRule(r['recurrence_rule'] as String?),
-      completedAt: r['completed_at'] == null ? null : DateTime.parse(r['completed_at'] as String).toLocal(),
-      sortOrder: r['sort_order'] as int? ?? 0,
+      priority: Priority.values[((r['priority'] as num?)?.toInt() ?? 1).clamp(0, Priority.values.length - 1)],
+      dueDate: r['due_date'] is String ? DateTime.tryParse(r['due_date'] as String) : null,
+      dueMinutes: (r['due_minutes'] as num?)?.toInt(),
+      reminders: {
+        for (final n in (r['reminders'] as List? ?? const []))
+          if (n is String && remMap[n] != null) remMap[n]!,
+      },
+      repeat: RepeatRule.fromRRule(r['recurrence_rule'] is String ? r['recurrence_rule'] as String : null),
+      completedAt: r['completed_at'] is String ? DateTime.tryParse(r['completed_at'] as String)?.toLocal() : null,
+      sortOrder: (r['sort_order'] as num?)?.toInt() ?? 0,
       budget: (r['budget'] as num?)?.toInt(),
       subtasks: [
         for (final s in subs)
@@ -224,6 +265,7 @@ class LocalRepository implements TaskRepository {
   LocalRepository(this.prefs);
   final SharedPreferencesAsync prefs;
   final Map<String, Task> _tasks = {};
+  Future<void> _chain = Future.value();
   static const _key = 'tasks_v1';
 
   /// Naikkan setiap kali contoh tugas diubah. Perangkat yang sudah menyimpan contoh versi lama
@@ -237,7 +279,13 @@ class LocalRepository implements TaskRepository {
     List<Task>? saved;
     if (raw != null) {
       try {
-        saved = [for (final m in jsonDecode(raw) as List) taskFromJson(m as Map<String, dynamic>)];
+        final list = jsonDecode(raw) as List;
+        saved = [];
+        for (final m in list) {
+          try {
+            saved.add(taskFromJson(m as Map<String, dynamic>));
+          } catch (_) {}
+        }
       } catch (_) {
         // Isi rusak: simpan cadangannya dan mulai lagi, supaya perubahan berikutnya tetap tersimpan.
         await prefs.setString('${_key}_rusak', raw);
@@ -277,7 +325,17 @@ class LocalRepository implements TaskRepository {
       }
       return out;
     }
-    final before = {for (final m in jsonDecode(snapshot) as List) (m as Map)['id'] as String: jsonEncode(m)};
+    final before = <String, String>{};
+    try {
+      for (final m in jsonDecode(snapshot) as List) {
+        try {
+          final parsed = taskFromJson(m as Map<String, dynamic>);
+          before[parsed.id] = sig(parsed);
+        } catch (_) {}
+      }
+    } catch (_) {
+      return out;
+    }
     for (final s in seed) {
       final i = out.indexWhere((o) => o.id == s.id);
       if (i < 0) {
@@ -301,7 +359,11 @@ class LocalRepository implements TaskRepository {
     await _flush();
   }
 
-  Future<void> _flush() => prefs.setString(_key, jsonEncode([for (final t in _tasks.values) taskToJson(t)]));
+  Future<void> _flush() {
+    final next = _chain.then((_) => prefs.setString(_key, jsonEncode([for (final t in _tasks.values) taskToJson(t)])));
+    _chain = next.then((_) {}, onError: (_) {});
+    return next;
+  }
 }
 
 Map<String, dynamic> taskToJson(Task t) => {
@@ -322,24 +384,31 @@ Map<String, dynamic> taskToJson(Task t) => {
   'budget': t.budget,
 };
 
-Task taskFromJson(Map<String, dynamic> m) => Task(
-  id: m['id'] as String,
-  listId: m['list'] as String,
-  title: m['title'] as String,
-  notes: m['notes'] as String? ?? '',
-  priority: Priority.values[m['priority'] as int? ?? 1],
-  dueDate: m['due'] == null ? null : DateTime.parse(m['due'] as String),
-  dueMinutes: m['minutes'] as int?,
-  reminders: {for (final n in (m['reminders'] as List? ?? [])) ReminderOffset.values.byName(n as String)},
-  repeat: RepeatRule.fromRRule(m['rrule'] as String?),
-  completedAt: m['completed'] == null ? null : DateTime.parse(m['completed'] as String),
-  sortOrder: m['order'] as int? ?? 0,
-  subtasks: [
-    for (final s in (m['steps'] as List? ?? []))
-      Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false, price: s['price'] as int?),
-  ],
-  budget: m['budget'] as int?,
-);
+Task taskFromJson(Map<String, dynamic> m) {
+  final remMap = ReminderOffset.values.asNameMap();
+  return Task(
+    id: m['id'] as String,
+    listId: m['list'] as String,
+    title: m['title'] as String,
+    notes: m['notes'] as String? ?? '',
+    priority: Priority.values[((m['priority'] as num?)?.toInt() ?? 1).clamp(0, Priority.values.length - 1)],
+    dueDate: m['due'] is String ? DateTime.tryParse(m['due'] as String) : null,
+    dueMinutes: (m['minutes'] as num?)?.toInt(),
+    reminders: {
+      for (final n in (m['reminders'] as List? ?? const []))
+        if (n is String && remMap[n] != null) remMap[n]!,
+    },
+    repeat: RepeatRule.fromRRule(m['rrule'] is String ? m['rrule'] as String : null),
+    completedAt: m['completed'] is String ? DateTime.tryParse(m['completed'] as String) : null,
+    sortOrder: (m['order'] as num?)?.toInt() ?? 0,
+    subtasks: [
+      for (final s in (m['steps'] as List? ?? const []))
+        if (s is Map<String, dynamic> && s['id'] is String && s['title'] is String)
+          Subtask(id: s['id'] as String, title: s['title'] as String, done: s['done'] as bool? ?? false, price: (s['price'] as num?)?.toInt()),
+    ],
+    budget: (m['budget'] as num?)?.toInt(),
+  );
+}
 
 /// Pakai [primary] (Supabase); kalau gagal tersambung saat dibuka (misal offline),
 /// pindah ke [fallback] di perangkat supaya aplikasi tetap bisa dipakai.
@@ -384,13 +453,21 @@ class SyncedRepository implements TaskRepository {
 
   /// id task -> perubahan terakhir yang belum sampai: task (upsert) atau null (hapus).
   final Map<String, Task?> _pending = {};
+  Future<void> _serial = Future.value();
   bool offline = false;
+  String? lastError;
+
+  Future<T> _enqueue<T>(Future<T> Function() job) {
+    final next = _serial.then((_) => job());
+    _serial = next.then((_) {}, onError: (_) {});
+    return next;
+  }
 
   @override
-  Future<(List<TaskList>, List<Task>)> load() async {
+  Future<(List<TaskList>, List<Task>)> load() => _enqueue(() async {
     await _readLocal();
     try {
-      await _flushPending().timeout(timeout);
+      await _flushPending();
       final (lists, tasks) = await cloud.load().timeout(timeout);
       offline = false;
       _lists = lists;
@@ -405,7 +482,7 @@ class SyncedRepository implements TaskRepository {
       if (_lists.isEmpty) _lists = const [TaskList(id: 'inbox', name: 'Inbox', color: ListColor.muted, isInbox: true)];
     }
     return (_lists, _tasks.values.toList());
-  }
+  });
 
   @override
   Future<void> upsert(Task task) => _write(task.id, taskFromJson(taskToJson(task)));
@@ -413,7 +490,7 @@ class SyncedRepository implements TaskRepository {
   @override
   Future<void> delete(String taskId) => _write(taskId, null);
 
-  Future<void> _write(String id, Task? t) async {
+  Future<void> _write(String id, Task? t) => _enqueue(() async {
     t == null ? _tasks.remove(id) : _tasks[id] = t;
     _pending[id] = t;
     await _saveCache();
@@ -423,19 +500,44 @@ class SyncedRepository implements TaskRepository {
     } catch (_) {
       offline = true; // tetap di antrean, dikirim lagi nanti
     }
+  });
+
+  static bool _isTransient(PostgrestException e) {
+    final c = e.code;
+    if (c == null || c.isEmpty) return true;
+    final http = int.tryParse(c);
+    if (http != null) return http >= 500 || http == 408 || http == 429;
+    return c.startsWith('08') ||
+        c.startsWith('40') ||
+        c.startsWith('53') ||
+        c.startsWith('57') ||
+        c.startsWith('58') ||
+        c == 'PGRST000' ||
+        c == 'PGRST001' ||
+        c == 'PGRST002';
   }
 
   Future<void> _flushPending() async {
-    for (final id in [..._pending.keys]) {
-      final t = _pending[id];
-      try {
-        await (t == null ? cloud.delete(id) : cloud.upsert(t));
-      } on PostgrestException {
-        // Ditolak server (bukan masalah sinyal): mengulang tidak akan berhasil, jangan menahan antrean.
+    var changed = false;
+    try {
+      for (final id in [..._pending.keys]) {
+        final t = _pending[id];
+        try {
+          await (t == null ? cloud.delete(id) : cloud.upsert(t)).timeout(timeout);
+        } on PostgrestException catch (e) {
+          lastError = e.code != null ? '${e.code}: ${e.message}' : e.message;
+          debugPrint('Beres: sinkronisasi gagal ($id): $e');
+          if (_isTransient(e)) rethrow;
+          // Ditolak server (4xx): mengulang tidak akan berhasil, jangan menahan antrean.
+        }
+        if (identical(_pending[id], t)) {
+          _pending.remove(id);
+          changed = true;
+        }
       }
-      if (identical(_pending[id], t)) _pending.remove(id);
+    } finally {
+      if (changed) await _savePending();
     }
-    await _savePending();
   }
 
   Future<void> _readLocal() async {
@@ -443,15 +545,26 @@ class SyncedRepository implements TaskRepository {
       final raw = await prefs.getString(_cacheKey);
       if (raw != null) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
-        _lists = [for (final l in m['lists'] as List) _listFromJson(l as Map<String, dynamic>)];
-        _tasks
-          ..clear()
-          ..addEntries([for (final t in m['tasks'] as List) taskFromJson(t as Map<String, dynamic>)].map((t) => MapEntry(t.id, t)));
+        _lists = [];
+        for (final l in (m['lists'] as List? ?? const [])) {
+          try {
+            _lists.add(_listFromJson(l as Map<String, dynamic>));
+          } catch (_) {}
+        }
+        _tasks.clear();
+        for (final rawTask in (m['tasks'] as List? ?? const [])) {
+          try {
+            final t = taskFromJson(rawTask as Map<String, dynamic>);
+            _tasks[t.id] = t;
+          } catch (_) {}
+        }
       }
       final pending = await prefs.getString(_pendingKey);
       if (pending != null) {
         for (final e in (jsonDecode(pending) as Map<String, dynamic>).entries) {
-          _pending[e.key] = e.value == null ? null : taskFromJson(e.value as Map<String, dynamic>);
+          try {
+            _pending[e.key] = e.value == null ? null : taskFromJson(e.value as Map<String, dynamic>);
+          } catch (_) {}
         }
       }
     } catch (_) {
@@ -474,6 +587,10 @@ class SyncedRepository implements TaskRepository {
       prefs.setString(_pendingKey, jsonEncode({for (final e in _pending.entries) e.key: e.value == null ? null : taskToJson(e.value!)})).catchError((_) {});
 
   static Map<String, dynamic> _listToJson(TaskList l) => {'id': l.id, 'name': l.name, 'color': l.color.name, 'inbox': l.isInbox};
-  static TaskList _listFromJson(Map<String, dynamic> m) =>
-      TaskList(id: m['id'] as String, name: m['name'] as String, color: ListColor.values.byName(m['color'] as String), isInbox: m['inbox'] as bool? ?? false);
+  static TaskList _listFromJson(Map<String, dynamic> m) => TaskList(
+    id: m['id'] as String,
+    name: m['name'] as String,
+    color: ListColor.values.asNameMap()[m['color'] as String? ?? ''] ?? ListColor.primary,
+    isInbox: m['inbox'] as bool? ?? false,
+  );
 }

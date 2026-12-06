@@ -153,21 +153,31 @@ DateTime _day(int y, int m, int d) {
   return DateTime(y, m, d > last ? last : d);
 }
 
+const _maxRupiah = 999999999999;
+
 /// "28rb", "28k", "Rp28.000", "28.000" di akhir nama barang -> harga dalam rupiah.
 (String, int?) splitPrice(String text) {
-  final m = RegExp(r'\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(rb|ribu|k|jt|juta)?$', caseSensitive: false).firstMatch(text.trim());
-  if (m == null) return (text.trim(), null);
-  final digits = int.parse(m[1]!.replaceAll(RegExp(r'[.,]'), ''));
+  final trimmed = text.trim();
+  final m = RegExp(r'\s+(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(rb|ribu|k|jt|juta)?$', caseSensitive: false).firstMatch(trimmed);
+  if (m == null) return (trimmed, null);
+  final rawDigits = m[1]!.replaceAll(RegExp(r'[.,]'), '');
+  if (rawDigits.length > 12) return (trimmed, null);
+  final digits = int.tryParse(rawDigits);
+  if (digits == null || digits <= 0) return (trimmed, null);
   final unit = m[2]?.toLowerCase();
-  final hasRp = m[0]!.toLowerCase().contains('rp');
-  final v = switch (unit) {
-    'rb' || 'ribu' || 'k' => digits * 1000,
-    'jt' || 'juta' => digits * 1000000,
-    _ => digits,
+  final mult = switch (unit) {
+    'rb' || 'ribu' || 'k' => 1000,
+    'jt' || 'juta' => 1000000,
+    _ => 1,
   };
+  if (digits > _maxRupiah ~/ mult) return (trimmed, null);
+  final v = digits * mult;
+  final hasRp = m[0]!.toLowerCase().contains('rp');
   // Angka polos kecil tanpa "rp" atau satuan (mis. "Telur 2") bukan harga.
-  if (unit == null && !hasRp && !m[1]!.contains(RegExp(r'[.,]')) && v < 1000) return (text.trim(), null);
-  return (text.trim().substring(0, m.start).trim(), v);
+  if (unit == null && !hasRp && !m[1]!.contains(RegExp(r'[.,]')) && v < 1000) return (trimmed, null);
+  final name = trimmed.substring(0, m.start).trim();
+  if (name.isEmpty) return (trimmed, null);
+  return (name, v);
 }
 
 /// 284000 -> "Rp 284.000"

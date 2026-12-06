@@ -43,8 +43,11 @@ class Habit {
   static Habit fromJson(Map<String, dynamic> m) => Habit(
     id: m['id'] as String,
     name: m['name'] as String,
-    icon: m['icon'] as int? ?? 0,
-    done: {for (final s in (m['done'] as List? ?? [])) DateTime.parse(s as String)},
+    icon: (m['icon'] as num?)?.toInt() ?? 0,
+    done: {
+      for (final s in (m['done'] as List? ?? const []))
+        if (s is String && DateTime.tryParse(s) != null) DateTime.parse(s),
+    },
   );
 }
 
@@ -57,5 +60,5 @@ class FocusSession {
 
   Map<String, dynamic> toJson() => {'end': end.toIso8601String(), 'min': minutes, 'task': taskTitle};
   static FocusSession fromJson(Map<String, dynamic> m) =>
-      FocusSession(end: DateTime.parse(m['end'] as String), minutes: m['min'] as int, taskTitle: m['task'] as String?);
+      FocusSession(end: DateTime.parse(m['end'] as String), minutes: (m['min'] as num).toInt(), taskTitle: m['task'] as String?);
 }

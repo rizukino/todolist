@@ -29,11 +29,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     final month = find.text('Desember 2026');
     expect(month, findsOneWidget);
-    expect(tester.getTopLeft(month).dx, greaterThan(100)); // masih di kanan
+    expect(tester.getTopLeft(month).dx, greaterThan(oldX + 100)); // masih di kanan
     expect(tester.getTopLeft(find.text('Selamat Sore')).dx, lessThan(oldX)); // bergeser ke kiri
 
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(month).dx, lessThan(40));
+    expect(tester.getTopLeft(month).dx, closeTo(oldX, 0.1));
     expect(find.text('Selamat Sore'), findsNothing);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
@@ -53,10 +53,11 @@ void main() {
     ));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
+    final oldX = tester.getTopLeft(find.text('Selamat Sore')).dx;
     await tester.tap(find.text('Kalender'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
-    expect(tester.getTopLeft(find.text('Desember 2026')).dx, lessThan(40)); // sudah di tempat
+    expect(tester.getTopLeft(find.text('Desember 2026')).dx, closeTo(oldX, 0.1)); // sudah di tempat
     expect(find.text('Selamat Sore'), findsNothing);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();

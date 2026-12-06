@@ -74,10 +74,10 @@ class Task {
   }
 
   /// Salinan untuk kejadian berikutnya dari task berulang (langkah direset).
-  Task nextOccurrence(String newId) {
+  Task nextOccurrence(String Function() makeId) {
     final next = repeat.nextAfter(dueDate ?? DateTime.now());
     return Task(
-      id: newId,
+      id: makeId(),
       listId: listId,
       title: title,
       notes: notes,
@@ -86,7 +86,7 @@ class Task {
       dueMinutes: dueMinutes,
       reminders: {...reminders},
       repeat: repeat,
-      subtasks: [for (final s in subtasks) Subtask(id: '$newId-${s.id}', title: s.title, price: s.price)],
+      subtasks: [for (final s in subtasks) Subtask(id: makeId(), title: s.title, price: s.price)],
       budget: budget,
       sortOrder: sortOrder,
     );

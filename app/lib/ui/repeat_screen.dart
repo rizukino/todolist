@@ -81,67 +81,69 @@ class _RepeatScreenState extends State<RepeatScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: BeresCard(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.repeat_rounded, color: k.isDark ? k.primary : k.strong),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(headline, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3)),
-                        const SizedBox(height: 4),
-                        Text(detail, style: TextStyle(fontSize: 13, color: k.muted, height: 1.4)),
-                      ],
+      body: CenteredBody(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: BeresCard(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.repeat_rounded, color: k.isDark ? k.primary : k.strong),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(headline, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3)),
+                          const SizedBox(height: 4),
+                          Text(detail, style: TextStyle(fontSize: 13, color: k.muted, height: 1.4)),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-          const SectionLabel('Ulangi'),
-          Segmented<RepeatFreq>(
-            values: RepeatFreq.values,
-            labels: const ['Tidak', 'Harian', 'Mingguan', 'Bulanan'],
-            selected: _freq,
-            onChanged: (f) => setState(() => _freq = f),
-          ),
-          const SizedBox(height: 10),
-          ..._picker(k),
-          const SizedBox(height: 18),
-          const SectionLabel('Jam'),
-          BeresCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(Icons.schedule_rounded, color: k.muted),
-              title: Text(
-                _minutes == null ? 'Tanpa jam' : formatJam(_minutes!),
-                textAlign: TextAlign.end,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
-              ),
-              onTap: _pickTime,
+            const SizedBox(height: 18),
+            const SectionLabel('Ulangi'),
+            Segmented<RepeatFreq>(
+              values: RepeatFreq.values,
+              labels: const ['Tidak', 'Harian', 'Mingguan', 'Bulanan'],
+              selected: _freq,
+              onChanged: (f) => setState(() => _freq = f),
             ),
-          ),
-          const SizedBox(height: 18),
-          const SectionLabel('Ingatkan aku'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final r in ReminderOffset.values)
-                ToggleChip(label: r.chipLabel, on: _rem.contains(r), onTap: () => setState(() => _rem.contains(r) ? _rem.remove(r) : _rem.add(r))),
-            ],
-          ),
-        ],
+            const SizedBox(height: 10),
+            ..._picker(k),
+            const SizedBox(height: 18),
+            const SectionLabel('Jam'),
+            BeresCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.schedule_rounded, color: k.muted),
+                title: Text(
+                  _minutes == null ? 'Tanpa jam' : formatJam(_minutes!),
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+                onTap: _pickTime,
+              ),
+            ),
+            const SizedBox(height: 18),
+            const SectionLabel('Ingatkan aku'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final r in ReminderOffset.values)
+                  ToggleChip(label: r.chipLabel, on: _rem.contains(r), onTap: () => setState(() => _rem.contains(r) ? _rem.remove(r) : _rem.add(r))),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

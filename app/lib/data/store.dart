@@ -130,7 +130,7 @@ class BeresStore extends ChangeNotifier {
     } else {
       t.completedAt = _clock();
       if (t.repeat.repeats && t.repeat.isValid) {
-        final next = t.nextOccurrence(newId());
+        final next = t.nextOccurrence(newId);
         // Kejadian berikutnya mungkin sudah ada (dicentang, aplikasi ditutup, lalu batal centang):
         // pakai yang itu, jangan buat dobel.
         final existing = _tasks
@@ -153,10 +153,11 @@ class BeresStore extends ChangeNotifier {
   Task addQuick(String text, {DateTime? day}) {
     final p = parseQuick(text, _clock());
     final list = p.listName == null ? null : lists.where((l) => l.name.toLowerCase() == p.listName!.toLowerCase()).firstOrNull;
+    final rawTitle = p.title.isEmpty ? text.trim() : p.title;
     final t = Task(
       id: newId(),
       listId: (list ?? inbox).id,
-      title: p.title.isEmpty ? text.trim() : p.title,
+      title: rawTitle.length > 500 ? rawTitle.substring(0, 500) : rawTitle,
       dueDate: p.dueDate ?? (day == null ? today : dateOnly(day)),
       dueMinutes: p.minutes,
       repeat: p.repeat,
@@ -219,7 +220,14 @@ class BeresStore extends ChangeNotifier {
     List<T>? decode<T>(String? raw, T Function(Map<String, dynamic>) f, String key) {
       if (raw == null) return null;
       try {
-        return [for (final m in jsonDecode(raw) as List) f(m as Map<String, dynamic>)];
+        final list = jsonDecode(raw) as List;
+        final out = <T>[];
+        for (final m in list) {
+          try {
+            out.add(f(m as Map<String, dynamic>));
+          } catch (_) {}
+        }
+        return out;
       } catch (_) {
         persist?.call('${key}_rusak', raw); // simpan cadangannya, aplikasi tetap terbuka
         return null;
@@ -233,9 +241,13 @@ class BeresStore extends ChangeNotifier {
     } else {
       habits.addAll(saved);
     }
+    final savedFocus = decode(focusJson, FocusSession.fromJson, 'focus_v1');
     focus
       ..clear()
-      ..addAll(decode(focusJson, FocusSession.fromJson, 'focus_v1') ?? const []);
+      ..addAll(savedFocus ?? const []);
+    if (savedFocus == null && focusJson != null) {
+      persist?.call('focus_v1', '[]');
+    }
   }
 
   List<Habit> _sampleHabits() {

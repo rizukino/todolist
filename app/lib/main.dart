@@ -24,12 +24,18 @@ Future<void> main() async {
   if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
     try {
       await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseAnonKey);
-      final auth = Supabase.instance.client.auth;
+      final client = Supabase.instance.client;
+      repo = SyncedRepository(SupabaseRepository(client), prefs);
       // Sementara: akun anonim. Login Google/Apple/email menyusul dan ditautkan ke akun ini.
-      if (auth.currentUser == null) await auth.signInAnonymously().timeout(const Duration(seconds: 10));
-      repo = SyncedRepository(SupabaseRepository(Supabase.instance.client), prefs);
+      if (client.auth.currentUser == null) {
+        try {
+          await client.auth.signInAnonymously().timeout(const Duration(seconds: 10));
+        } catch (_) {
+          // Offline saat pertama buka: SyncedRepository tetap memakai cache/antrean lokal, login dicoba lagi saat tersambung.
+        }
+      }
     } catch (_) {
-      // Offline saat pertama buka: tetap jalan dengan data di perangkat.
+      // Inisialisasi Supabase gagal: tetap jalan dengan data di perangkat.
     }
   }
 

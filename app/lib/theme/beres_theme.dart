@@ -158,7 +158,7 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
       ink: const Color(0xFF22302A),
       muted: const Color(0xFF5C6B61),
       primary: const Color(0xFF5E8066),
-      strong: const Color(0xFF567A5E),
+      strong: const Color(0xFF4B6E53),
       onStrong: Colors.white,
       accent: const Color(0xFFE3A93E),
       tertiary: const Color(0xFFC9B89A),
@@ -243,7 +243,7 @@ ThemeData buildTheme(BeresThemeId id, {BeresThemeId? voice}) {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: k.ink,
       contentTextStyle: text.bodyMedium?.copyWith(color: k.bg, fontWeight: FontWeight.w600),
-      actionTextColor: k.isDark ? k.primary : k.accent,
+      actionTextColor: k.isDark ? const Color(0xFF0B4DB8) : k.accent,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.tileRadius)),
     ),

@@ -1,3 +1,4 @@
+import 'package:beres/data/repository.dart';
 import 'package:beres/domain/recurrence.dart';
 import 'package:beres/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,20 +69,31 @@ void main() {
     expect(sorted.map((e) => e.id), ['telat', 'penting', 'pagi', 'sore', 'selesai']);
   });
 
-  test('kejadian berikutnya mereset langkah dan pengingat terjadwal', () {
+  test('kejadian berikutnya mereset langkah, pengingat terjadwal, dan memakai UUID v4 valid', () {
+    final uuidV4 = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
     final task = Task(
-      id: 'a',
+      id: newId(),
       listId: 'l',
       title: 'Laporan',
       dueDate: sabtu,
       dueMinutes: 600,
       repeat: RepeatRule.monthly({5}),
       reminders: {ReminderOffset.min30},
-      subtasks: [Subtask(id: 's', title: 'x', done: true)],
+      subtasks: [
+        Subtask(id: newId(), title: 'x', done: true),
+        Subtask(id: newId(), title: 'y', done: false),
+      ],
     );
-    final next = task.nextOccurrence('b');
+    final next = task.nextOccurrence(newId);
     expect(next.dueDate, DateTime(2027, 1, 5));
-    expect(next.subtasks.single.done, isFalse);
+    expect(next.subtasks.every((s) => !s.done), isTrue);
     expect(next.reminderTimes(), [DateTime(2027, 1, 5, 9, 30)]);
+    expect(uuidV4.hasMatch(next.id), isTrue);
+    expect(next.id, isNot(task.id));
+    for (final (i, s) in next.subtasks.indexed) {
+      expect(uuidV4.hasMatch(s.id), isTrue, reason: 'subtask $i id harus UUID v4: ${s.id}');
+      expect(s.id, isNot(task.subtasks[i].id));
+    }
+    expect(next.subtasks.map((s) => s.id).toSet(), hasLength(2));
   });
 }
