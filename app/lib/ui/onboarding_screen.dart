@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -45,6 +46,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String? _type;
   int? _mood;
 
+  /// Jeda senyum setelah pertanyaan terakhir, sebelum hasilnya muncul.
+  bool _preparing = false;
+  Timer? _prepTimer;
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +58,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _prepTimer?.cancel();
     _name.dispose();
     _nameFocus.dispose();
     super.dispose();
@@ -60,7 +66,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _go(int step) {
     FocusScope.of(context).unfocus();
-    if (step == _questions) _reveal();
+    if (step == _questions) {
+      _reveal();
+      _preparing = true;
+      _prepTimer?.cancel();
+      _prepTimer = Timer(context.reduceMotion ? const Duration(milliseconds: 1200) : const Duration(milliseconds: 2600), () {
+        if (mounted) setState(() => _preparing = false);
+      });
+    }
     setState(() {
       _prev = _step;
       _step = step;
@@ -91,15 +104,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       1 => _AreasStep(selected: _areas, onToggle: (a) => setState(() => _areas.contains(a) ? _areas.remove(a) : _areas.add(a))),
       2 => _TypeStep(selected: _type, onPick: (t) => setState(() => _type = t)),
       3 => _MoodStep(selected: _mood, onPick: (m) => setState(() => _mood = _mood == m ? null : m)),
+      _ when _preparing => _Preparing(name: widget.store.userName),
       _ => _ResultStep(store: widget.store, typeVoice: _types.where((t) => t.$1 == _type).firstOrNull?.$5, onEnter: _enter),
     };
+    final pageKey = ValueKey(_preparing && _step == _questions ? -1 : _step);
     final switcher = AnimatedSwitcher(
       duration: context.motion(const Duration(milliseconds: 380)),
       switchInCurve: Motion.emphasized,
       switchOutCurve: Curves.easeIn,
       layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [...prev, ?cur]),
       transitionBuilder: (child, a) {
-        final incoming = child.key == ValueKey(_step);
+        final incoming = child.key == pageKey;
         final dx = (incoming ? 1 : -1) * (forward ? 1 : -1) * .12;
         return FadeTransition(
           opacity: a,
@@ -109,7 +124,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         );
       },
-      child: KeyedSubtree(key: ValueKey(_step), child: page),
+      child: KeyedSubtree(key: pageKey, child: page),
     );
     if (_step == _questions) {
       return PopScope(canPop: false, onPopInvokedWithResult: (didPop, _) => didPop ? null : _go(_questions - 1), child: switcher);
@@ -714,6 +729,195 @@ class _MoodStep extends StatelessWidget {
 // ======================================================================
 // Hasil: tema dipilihkan
 // ======================================================================
+
+/// Sesudah kenalan: "Halo, Salsa," dan senyum yang menutup jadi titik, melompati kedua mata,
+/// lalu tersenyum lagi dari kanan. Warnanya sudah memakai tema hasil kenalan.
+class _Preparing extends StatelessWidget {
+  const _Preparing({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    final ink = k.isDark ? k.primary : k.strong;
+    return Material(
+      color: k.bg,
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 56, 28, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: Text(first.isEmpty ? 'Halo!' : 'Halo, $first,', style: k.display.copyWith(fontSize: 40, height: 1.05, color: k.ink)),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Tunggu sebentar, Beres lagi menyiapkan duniamu.', style: TextStyle(fontSize: 15.5, height: 1.4, color: k.muted)),
+                    SizedBox(height: max(72, box.maxHeight * .16)),
+                    Center(
+                      child: Semantics(
+                        label: 'Sedang menyiapkan',
+                        child: SizedBox(width: 112, height: 112, child: SmileLoader(color: ink)),
+                      ),
+                    ),
+                    const SizedBox(height: 36),
+                    Center(child: _Dots(color: ink.withValues(alpha: .75))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "menyiapkan" dengan satu sampai tiga titik yang bergantian; diam kalau gerakan dikurangi.
+class _Dots extends StatefulWidget {
+  const _Dots({required this.color});
+  final Color color;
+
+  @override
+  State<_Dots> createState() => _DotsState();
+}
+
+class _DotsState extends State<_Dots> {
+  Timer? _t;
+  int _n = 3;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _t?.cancel();
+    if (!context.reduceMotion) {
+      _t = Timer.periodic(const Duration(milliseconds: 400), (_) => setState(() => _n = _n % 3 + 1));
+    }
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text.rich(
+      TextSpan(
+        text: 'menyiapkan',
+        children: [
+          TextSpan(text: '.' * _n),
+          TextSpan(
+            text: '.' * (3 - _n),
+            style: const TextStyle(color: Colors.transparent),
+          ),
+        ],
+      ),
+      style: TextStyle(color: widget.color, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .3),
+    ),
+  );
+}
+
+/// Senyum yang memuat: mulut menutup ke kiri jadi titik, titiknya melompati kedua mata ke kanan,
+/// lalu mulut digambar lagi dari kanan. Satu putaran 1,6 detik. Senyum diam kalau gerakan dikurangi.
+class SmileLoader extends StatefulWidget {
+  const SmileLoader({super.key, required this.color});
+  final Color color;
+
+  @override
+  State<SmileLoader> createState() => _SmileLoaderState();
+}
+
+class _SmileLoaderState extends State<SmileLoader> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion) {
+      _c
+        ..stop()
+        ..value = .9; // senyum penuh
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, _) => CustomPaint(painter: SmilePainter(_c.value, widget.color)),
+  );
+}
+
+class SmilePainter extends CustomPainter {
+  SmilePainter(this.t, this.color);
+
+  /// Posisi dalam satu putaran, 0..1.
+  final double t;
+  final Color color;
+
+  /// Ujung mulut sejajar mata: dari sedikit di atas kanan, melengkung ke bawah, sampai sedikit di atas kiri.
+  static const _lift = .3;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final r = s.shortestSide * .42;
+    final o = s.center(Offset.zero).translate(0, -r * .05);
+    final stroke = r * .13;
+    final eyeY = o.dy - r * sin(_lift);
+    final slot = r * cos(_lift); // titik ujung mulut di kiri dan kanan
+    final eye = slot / 3; // tiga titik berjarak sama: ujung, mata, mata
+    final dotR = stroke * .62;
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    final fill = Paint()..color = color;
+    c.drawCircle(Offset(o.dx - eye, eyeY), dotR, fill);
+    c.drawCircle(Offset(o.dx + eye, eyeY), dotR, fill);
+
+    double ease(double a, double b) => Curves.easeInOutCubic.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+    const start = -_lift, end = pi + _lift, full = end - start;
+    final rect = Rect.fromCircle(center: o, radius: r);
+    if (t < .3) {
+      // Menutup: ekor kanan menyusul ke ujung kiri.
+      final from = start + full * ease(0, .3);
+      final sweep = max(.001, end - from);
+      c.drawArc(rect, from, sweep, false, pen);
+    } else if (t < .52) {
+      // Titik melompati kedua mata, dari kiri ke kanan.
+      final p = ease(.3, .52);
+      final x = o.dx - slot + 2 * slot * p;
+      final y = eyeY - sin(p * pi) * r * .42;
+      c.drawCircle(Offset(x, y), stroke / 2, fill);
+    } else if (t < .82) {
+      // Tersenyum lagi: digambar dari kanan, melengkung ke bawah, sampai kiri.
+      final sweep = max(.001, full * ease(.52, .82));
+      c.drawArc(rect, start, sweep, false, pen);
+    } else {
+      c.drawArc(rect, start, full, false, pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(SmilePainter o) => o.t != t || o.color != color;
+}
 
 class _ResultStep extends StatefulWidget {
   const _ResultStep({required this.store, required this.typeVoice, required this.onEnter});

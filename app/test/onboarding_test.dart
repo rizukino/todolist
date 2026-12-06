@@ -74,7 +74,13 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Lumayan'));
     await tester.pump();
     await tester.tap(find.text('Lihat hasilnya'));
+    await tester.pump(const Duration(milliseconds: 500));
+    // Jeda senyum dengan nama user sebelum hasilnya.
+    expect(find.text('Halo, Salsa,'), findsOneWidget);
+    expect(find.byType(SmileLoader), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
     await _settle(tester);
+    expect(find.byType(SmileLoader), findsNothing);
 
     expect(store.theme, BeresThemeId.tangguh);
     expect(store.voice, BeresThemeId.tangguh);
@@ -114,6 +120,7 @@ void main() {
     await tester.pumpWidget(_app(store));
     await _settle(tester);
     await tester.tap(find.text('Lewati'));
+    await tester.pump(const Duration(seconds: 3));
     await _settle(tester);
     expect(find.text('Pilih ruangmu'), findsOneWidget);
     await tester.tap(find.text('Masuk ke Beres'));
