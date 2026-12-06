@@ -16,7 +16,8 @@ import 'today.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 
-/// Lima tab: Hari ini, Kalender, Fokus (tengah), Kebiasaan, Saya.
+/// Empat tab (Hari ini, Kalender, Kebiasaan, Saya) dengan tombol + di tengah untuk menulis tugas.
+/// Fokus dibuka dari kartu pemandangan di Hari ini sebagai layar sendiri.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.store});
   final BeresStore store;
@@ -27,15 +28,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0, _prev = 0;
-  final _add = QuickAddController();
-  final _addFocus = FocusNode();
   final _timer = FocusTimer();
-  late final _day = ValueNotifier<DateTime>(widget.store.today);
+
+  /// Sisa waktu fokus untuk tombol di kartu pemandangan (null saat tidak ada sesi).
+  final _focusLeft = ValueNotifier<String?>(null);
 
   @override
   void initState() {
     super.initState();
-    _add.addListener(() => setState(() {}));
+    _timer.addListener(() => _focusLeft.value = _timer.active ? _timer.label : null);
     _timer
       ..sound = widget.store.focusSound
       ..volume = widget.store.focusVolume
@@ -58,25 +59,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _add.dispose();
-    _addFocus.dispose();
     _timer.dispose();
-    _day.dispose();
+    _focusLeft.dispose();
     super.dispose();
   }
 
-  void _submitQuick() {
-    final v = _add.text;
-    if (v.trim().isEmpty) {
-      _addFocus.requestFocus();
-      return;
-    }
-    // Di Hari ini, tugas baru masuk ke tanggal yang sedang dilihat di baris minggu.
-    widget.store.addQuick(v, day: _tab == 0 ? _day.value : null);
-    _add.clear();
-    // Kolom tetap terbuka supaya bisa langsung menulis tugas berikutnya.
-    _addFocus.requestFocus();
-  }
+  void _write() => openWriteSheet(context, widget.store);
+
+  void _openFocus() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(backgroundColor: BeresTokens.of(context).bg, surfaceTintColor: Colors.transparent),
+        body: CenteredBody(
+          child: FocusView(store: widget.store, timer: _timer),
+        ),
+      ),
+    ),
+  );
 
   void _go(int i) => setState(() {
     _prev = _tab;
@@ -85,14 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.voice);
     final store = widget.store;
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final preview = _add.text.trim().isEmpty ? const <(String, String)>[] : parseQuick(_add.text, DateTime.now()).chipItems(store.today);
-        _add.mark = k.isDark ? k.primary : k.strong;
         return Scaffold(
           body: SafeArea(
             bottom: false,
@@ -119,9 +114,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: KeyedSubtree(
                           key: ValueKey(_tab),
                           child: switch (_tab) {
-                            0 => TodayView(store: store, day: _day, onGo: _go, onWrite: _addFocus.requestFocus),
+                            0 => TodayView(store: store, onMe: () => _go(4), onFocus: _openFocus, focusLabel: _focusLeft, onWrite: _write),
                             1 => CalendarView(store: store),
-                            2 => FocusView(store: store, timer: _timer),
                             3 => HabitsView(store: store),
                             _ => MeView(store: store),
                           },
@@ -130,114 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                CenteredBody(
-                  alignment: Alignment.bottomCenter,
-                  child: AnimatedSize(
-                    duration: Motion.fast,
-                    curve: Motion.emphasized,
-                    alignment: Alignment.bottomCenter,
-                    child: _tab != 0
-                        ? const SizedBox(width: double.infinity)
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Pratinjau hasil membaca kalimat: tanggal, jam, ulangi, list.
-                                AnimatedSize(
-                                  duration: Motion.fast,
-                                  curve: Motion.emphasized,
-                                  child: preview.isEmpty
-                                      ? const SizedBox(width: double.infinity)
-                                      : Padding(
-                                          padding: const EdgeInsets.only(bottom: 6),
-                                          child: Wrap(
-                                            spacing: 6,
-                                            runSpacing: 6,
-                                            children: [
-                                              for (final (kind, label) in preview)
-                                                TweenAnimationBuilder<double>(
-                                                  key: ValueKey(kind),
-                                                  tween: Tween(begin: 0, end: 1),
-                                                  duration: context.motion(Motion.fast),
-                                                  curve: Motion.spring,
-                                                  builder: (_, v, child) => Transform.scale(scale: .7 + .3 * v, child: child),
-                                                  child: Container(
-                                                    padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
-                                                    decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.controlRadius)),
-                                                    child: Row(
-                                                      mainAxisSize: MainAxisSize.min,
-                                                      children: [
-                                                        Icon(_chipIcon(kind), size: 14, color: k.onStrong),
-                                                        const SizedBox(width: 5),
-                                                        Text(
-                                                          label,
-                                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.onStrong),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
-                                  decoration: BoxDecoration(
-                                    color: k.surface,
-                                    border: Border.all(color: k.line),
-                                    borderRadius: BorderRadius.circular(k.controlRadius),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Semantics(
-                                        button: true,
-                                        label: 'Tambah tugas',
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: _submitQuick,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 8),
-                                            child: Container(
-                                              width: 28,
-                                              height: 28,
-                                              decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.checkRadius.clamp(0, 14))),
-                                              child: Icon(Icons.add_rounded, size: 18, color: k.onStrong),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _add,
-                                          focusNode: _addFocus,
-                                          inputFormatters: [LengthLimitingTextInputFormatter(500)],
-                                          textInputAction: TextInputAction.done,
-                                          decoration: InputDecoration(
-                                            border: InputBorder.none,
-                                            hint: _RotatingHint(
-                                              first: copy.addHint,
-                                              style: TextStyle(color: k.muted, fontSize: 14),
-                                            ),
-                                          ),
-                                          style: const TextStyle(fontSize: 14),
-                                          onSubmitted: (_) => _submitQuick(),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                  ),
-                ),
-                ListenableBuilder(
-                  listenable: _timer,
-                  builder: (context, _) => _TabBar(index: _tab, onTap: _go, timerLabel: _timer.active ? _timer.label : null),
-                ),
+                _TabBar(index: _tab, onTap: _go, onAdd: _write),
               ],
             ),
           ),
@@ -338,15 +225,18 @@ class _RotatingHintState extends State<_RotatingHint> {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.index, required this.onTap, this.timerLabel});
+  const _TabBar({required this.index, required this.onTap, required this.onAdd});
   final int index;
   final ValueChanged<int> onTap;
-  final String? timerLabel;
 
+  /// Tombol tengah: menulis tugas, bukan pindah tab.
+  final VoidCallback onAdd;
+
+  /// Slot 2 adalah tombol +, bukan tab.
   static const _items = [
     ('Hari ini', Icons.wb_sunny_rounded),
     ('Kalender', Icons.calendar_month_rounded),
-    ('Fokus', Icons.timer_rounded),
+    ('Tulis tugas', Icons.add_rounded),
     ('Kebiasaan', Icons.local_fire_department_rounded),
     ('Saya', Icons.person_rounded),
   ];
@@ -354,6 +244,7 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
+    final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -376,18 +267,14 @@ class _TabBar extends StatelessWidget {
                   top: bar ? 0 : 4,
                   width: 52,
                   height: bar ? 3 : 30,
-                  child: AnimatedOpacity(
-                    duration: Motion.fast,
-                    opacity: index == 2 ? 0 : 1, // tab Fokus punya tombolnya sendiri
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: switch (k.id) {
-                          BeresThemeId.mekar => k.line,
-                          BeresThemeId.tangguh => k.primary,
-                          BeresThemeId.kalem => k.primary.withValues(alpha: .14),
-                        },
-                        borderRadius: BorderRadius.circular(k.pill ? 999 : (bar ? 2 : 10)),
-                      ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: switch (k.id) {
+                        BeresThemeId.mekar => k.line,
+                        BeresThemeId.tangguh => k.primary,
+                        BeresThemeId.kalem => k.primary.withValues(alpha: .14),
+                      },
+                      borderRadius: BorderRadius.circular(k.pill ? 999 : (bar ? 2 : 10)),
                     ),
                   ),
                 ),
@@ -396,12 +283,12 @@ class _TabBar extends StatelessWidget {
                     for (final (i, (label, icon)) in _items.indexed)
                       Expanded(
                         child: Semantics(
-                          selected: i == index,
+                          selected: i != 2 && i == index,
                           button: true,
-                          label: i == 2 && timerLabel != null ? 'Fokus, sisa $timerLabel' : label,
+                          label: i == 2 ? 'Tulis $noun' : label,
                           excludeSemantics: true,
                           child: InkWell(
-                            onTap: () => onTap(i),
+                            onTap: i == 2 ? onAdd : () => onTap(i),
                             borderRadius: BorderRadius.circular(k.radius),
                             child: i == 2 ? _center(k, icon) : _item(context, k, i, label, icon),
                           ),
@@ -449,28 +336,203 @@ class _TabBar extends StatelessWidget {
     );
   }
 
-  /// Tombol tengah yang menonjol; saat timer jalan menampilkan sisa waktunya.
-  Widget _center(BeresTokens k, IconData icon) {
-    final on = index == 2;
-    return Center(
-      child: AnimatedContainer(
-        duration: Motion.fast,
-        curve: Motion.emphasized,
-        width: timerLabel != null ? 64 : 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: k.strong,
-          borderRadius: BorderRadius.circular(k.pill ? 999 : k.radius + 4),
-          // Tanpa bayangan (aturan Flat di DESIGN.md); saat aktif diberi cincin warna latar sebagai penanda.
-          border: Border.all(color: on ? k.primary.withValues(alpha: .35) : Colors.transparent, width: 3, strokeAlign: BorderSide.strokeAlignOutside),
+  /// Tombol tengah yang menonjol: menulis tugas, di tempat jempol paling mudah menjangkau.
+  Widget _center(BeresTokens k, IconData icon) => Center(
+    child: Container(
+      width: 56,
+      height: 52,
+      decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.pill ? 999 : k.radius + 4)),
+      alignment: Alignment.center,
+      child: Icon(icon, color: k.onStrong, size: 30),
+    ),
+  );
+}
+
+/// Lembar tulis tugas dari tombol + di tengah bawah. Satu baris jadi satu tugas; setelah Enter,
+/// kolomnya kosong lagi dan tetap terbuka, dan tugas yang baru ditulis tampil di atasnya.
+Future<void> openWriteSheet(BuildContext context, BeresStore store) {
+  final k = BeresTokens.of(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: k.surface,
+    showDragHandle: true,
+    builder: (_) => _WriteSheet(store: store),
+  );
+}
+
+class _WriteSheet extends StatefulWidget {
+  const _WriteSheet({required this.store});
+  final BeresStore store;
+
+  @override
+  State<_WriteSheet> createState() => _WriteSheetState();
+}
+
+class _WriteSheetState extends State<_WriteSheet> {
+  final _c = QuickAddController();
+  final _focus = FocusNode();
+  final _added = <Task>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _c.text;
+    if (v.trim().isEmpty) {
+      _focus.requestFocus();
+      return;
+    }
+    final t = widget.store.addQuick(v);
+    _c.clear();
+    setState(() => _added.add(t));
+    _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final copy = BeresCopy.of(k.voice);
+    final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
+    final today = widget.store.today;
+    final preview = _c.text.trim().isEmpty ? const <(String, String)>[] : parseQuick(_c.text, DateTime.now()).chipItems(today);
+    _c.mark = k.isDark ? k.primary : k.strong;
+    final empty = _c.text.trim().isEmpty;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      // heightFactor 1: lembar setinggi isinya saja, duduk di bawah dekat jempol.
+      child: Align(
+        heightFactor: 1,
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: CenteredBody.maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_added.isEmpty ? 'Tulis $noun' : '${_added.length} $noun ditambahkan', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  'Satu baris jadi satu $noun. Tanggal dan jam ikut terbaca, misal "besok jam 7".',
+                  style: TextStyle(fontSize: 13, color: k.muted, height: 1.4),
+                ),
+                // Yang baru saja ditulis, supaya terlihat masuk (lembar ini menutupi daftarnya).
+                for (final t in _added.reversed.take(3))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_rounded, size: 18, color: k.isDark ? k.primary : k.strong),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Text(_when(t, today), style: TextStyle(fontSize: 12.5, color: k.muted)),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                AnimatedSize(
+                  duration: Motion.fast,
+                  curve: Motion.emphasized,
+                  child: preview.isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final (kind, label) in preview)
+                                Container(
+                                  padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                                  decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.controlRadius)),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(_chipIcon(kind), size: 14, color: k.onStrong),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        label,
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.onStrong),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: k.bg,
+                          border: Border.all(color: k.line),
+                          borderRadius: BorderRadius.circular(k.controlRadius),
+                        ),
+                        child: TextField(
+                          controller: _c,
+                          focusNode: _focus,
+                          autofocus: true,
+                          inputFormatters: [LengthLimitingTextInputFormatter(500)],
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.send,
+                          style: const TextStyle(fontSize: 15),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hint: _RotatingHint(
+                              first: copy.addHint,
+                              style: TextStyle(color: k.muted, fontSize: 15),
+                            ),
+                          ),
+                          // Tetap di kolom: Enter menambah, lalu langsung tulis baris berikutnya.
+                          onEditingComplete: () {},
+                          onSubmitted: (_) => _submit(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    // Tombol kirim di kanan, dekat jempol.
+                    IconButton.filled(
+                      tooltip: 'Tambahkan',
+                      onPressed: empty ? null : _submit,
+                      style: IconButton.styleFrom(
+                        backgroundColor: k.strong,
+                        foregroundColor: k.onStrong,
+                        disabledBackgroundColor: k.line,
+                        disabledForegroundColor: k.muted,
+                        minimumSize: const Size(52, 52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                      ),
+                      icon: const Icon(Icons.arrow_upward_rounded, size: 24),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-        alignment: Alignment.center,
-        child: timerLabel != null
-            ? Text(
-                timerLabel!,
-                style: TextStyle(color: k.onStrong, fontWeight: FontWeight.w800, fontSize: 13, fontFeatures: const [FontFeature.tabularFigures()]),
-              )
-            : Icon(icon, color: k.onStrong, size: 26),
       ),
     );
   }
@@ -695,4 +757,12 @@ class TaskTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kapan tugas yang baru ditulis jatuh tempo, singkat: Hari ini, Besok, atau tanggalnya.
+String _when(Task t, DateTime today) {
+  final d = t.dueDate == null ? null : dateOnly(t.dueDate!);
+  if (d == null) return '';
+  final day = d == today ? 'Hari ini' : (d == DateTime(today.year, today.month, today.day + 1) ? 'Besok' : formatTanggal(d));
+  return t.dueMinutes == null ? day : '$day, ${formatJam(t.dueMinutes!)}';
 }

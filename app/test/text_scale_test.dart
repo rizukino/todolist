@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final theme in BeresThemeId.values) {
-    for (final tab in ['Hari ini', 'Kalender', 'Fokus', 'Kebiasaan', 'Saya']) {
+    for (final tab in ['Hari ini', 'Kalender', 'Tulis', 'Fokus', 'Kebiasaan', 'Saya']) {
       testWidgets('huruf 200%: ${theme.name} / $tab tidak terpotong', (tester) async {
         GoogleFonts.config.allowRuntimeFetching = false;
         tester.view.physicalSize = const Size(360 * 2, 740 * 2);
@@ -38,7 +38,12 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
         await tester.pumpAndSettle();
         if (tab != 'Hari ini') {
-          final f = find.bySemanticsLabel(tab);
+          // Tulis = tombol + di tengah (lembar tulis); Fokus dibuka dari kartu pemandangan.
+          final f = switch (tab) {
+            'Tulis' => find.bySemanticsLabel(RegExp(r'^Tulis (tugas|misi)$')),
+            'Fokus' => find.textContaining('fokus'),
+            _ => find.bySemanticsLabel(tab),
+          };
           await tester.tap(f.first, warnIfMissed: false);
           await tester.pumpAndSettle();
           // gulir sampai bawah

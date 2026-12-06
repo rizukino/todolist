@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
@@ -9,6 +10,7 @@ import '../domain/task.dart';
 import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
+import '../theme/sayings.dart';
 import 'celebration.dart';
 import 'home_screen.dart';
 import 'streak_ui.dart';
@@ -33,79 +35,72 @@ Color _textStrong(BeresTokens k) => k.isDark ? k.primary : k.strong;
 /// Tab Hari ini: sapaan, baris minggu, pemandangan + rencana, garis waktu tugas, mood, kutipan.
 /// [day] = tanggal yang sedang dilihat (bawaan hari ini); tambah cepat ikut tanggal ini.
 class TodayView extends StatelessWidget {
-  const TodayView({super.key, required this.store, required this.day, required this.onGo, this.onWrite});
+  const TodayView({super.key, required this.store, required this.onMe, required this.onFocus, this.focusLabel, this.onWrite});
   final BeresStore store;
-  final ValueNotifier<DateTime> day;
-  final ValueChanged<int> onGo;
 
-  /// Fokus ke kolom tulis di bawah; satu-satunya cara menambah tugas.
+  /// Buka tab Saya (dari chip rentetan).
+  final VoidCallback onMe;
+
+  /// Buka layar Fokus (dari tombol di kartu pemandangan).
+  final VoidCallback onFocus;
+
+  /// Sisa waktu saat timer fokus sedang berjalan atau dijeda; null kalau tidak.
+  final ValueListenable<String?>? focusLabel;
+
+  /// Buka lembar tulis tugas (sama dengan tombol + di tengah bawah).
   final VoidCallback? onWrite;
 
   @override
   Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.voice);
-    return ValueListenableBuilder<DateTime>(
-      valueListenable: day,
-      builder: (context, d, _) {
-        final today = store.today;
-        final isToday = d == today;
-        final tasks = isToday ? store.todayTasks : store.tasksOn(d);
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
-          children: [
-            _Header(store: store, onAvatar: () => onGo(4)),
-            const SizedBox(height: 18),
-            WeekStrip(store: store, selected: d, onSelect: (v) => day.value = v),
-            const SizedBox(height: 16),
-            ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: () => onGo(2)),
-            _Appear(
-              child: isToday && store.heavyDayOffer.isNotEmpty
-                  ? Padding(
-                      key: const ValueKey('berat'),
-                      padding: const EdgeInsets.only(top: 12),
-                      child: HeavyDayCard(store: store, tasks: store.heavyDayOffer),
-                    )
-                  : null,
+    // Hari ini selalu hari ini; hari lain dilihat di Kalender.
+    final d = store.today;
+    final tasks = store.todayTasks;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+      children: [
+        _Header(store: store, onMe: onMe),
+        const SizedBox(height: 18),
+        ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: onFocus, focusLabel: focusLabel),
+        _Appear(
+          child: store.heavyDayOffer.isNotEmpty
+              ? Padding(
+                  key: const ValueKey('berat'),
+                  padding: const EdgeInsets.only(top: 12),
+                  child: HeavyDayCard(store: store, tasks: store.heavyDayOffer),
+                )
+              : null,
+        ),
+        const SizedBox(height: 22),
+        if (tasks.isEmpty) _WriteInvite(onWrite: onWrite) else TaskTimeline(store: store, tasks: tasks),
+        const SizedBox(height: 22),
+        MoodCard(store: store, day: d),
+        _Appear(
+          child: switch (store.nudgeNow()) {
+            final n? => Padding(
+              key: ValueKey(n),
+              padding: const EdgeInsets.only(top: 12),
+              child: NudgeCard(store: store, nudge: n),
             ),
-            const SizedBox(height: 22),
-            if (tasks.isEmpty) _WriteInvite(isToday: isToday, day: d, onWrite: onWrite) else TaskTimeline(store: store, tasks: tasks),
-            if (!d.isAfter(today)) ...[const SizedBox(height: 22), MoodCard(store: store, day: d)],
-            if (isToday)
-              _Appear(
-                child: switch (store.nudgeNow()) {
-                  final n? => Padding(
-                    key: ValueKey(n),
-                    padding: const EdgeInsets.only(top: 12),
-                    child: NudgeCard(store: store, nudge: n),
-                  ),
-                  null => null,
-                },
-              ),
-            if (!d.isAfter(today)) ...[const SizedBox(height: 12), BodyCard(store: store, day: d)],
-            const SizedBox(height: 12),
-            QuoteCard(text: copy.quoteFor(d)),
-          ],
-        );
-      },
+            null => null,
+          },
+        ),
+        const SizedBox(height: 12),
+        BodyCard(store: store, day: d),
+      ],
     );
   }
 }
 
-/// Daftar kosong: satu ajakan menulis. Diketuk, kursor pindah ke kolom tulis di bawah.
+/// Daftar kosong: satu ajakan menulis. Diketuk, lembar tulis terbuka (sama dengan tombol + di bawah).
 class _WriteInvite extends StatelessWidget {
-  const _WriteInvite({required this.isToday, required this.day, this.onWrite});
-  final bool isToday;
-  final DateTime day;
+  const _WriteInvite({this.onWrite});
   final VoidCallback? onWrite;
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
-    final question = isToday
-        ? 'Apa yang mau kamu beresin hari ini?'
-        : 'Ada rencana untuk ${hariNama[day.weekday - 1]}, ${day.day} ${bulanNama[day.month - 1]}?';
+    const question = 'Apa yang mau kamu beresin hari ini?';
     return Semantics(
       button: true,
       label: '$question Tulis $noun',
@@ -123,7 +118,7 @@ class _WriteInvite extends StatelessWidget {
                 style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 30 : 25, height: 1.12, color: k.ink),
               ),
               const SizedBox(height: 8),
-              Text('Ketik di kolom bawah. Satu baris jadi satu $noun.', style: TextStyle(color: k.muted, fontSize: 14, height: 1.45)),
+              Text('Ketuk + di bawah. Satu baris jadi satu $noun.', style: TextStyle(color: k.muted, fontSize: 14, height: 1.45)),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -163,293 +158,47 @@ class _Appear extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.store, required this.onAvatar});
+  const _Header({required this.store, required this.onMe});
   final BeresStore store;
-  final VoidCallback onAvatar;
+  final VoidCallback onMe;
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final name = store.userName.trim();
     final streak = store.streak;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Judul layar = sapaan. Ketuk untuk mengisi atau mengganti nama.
-              Semantics(
-                button: true,
-                hint: 'Ganti nama',
-                child: GestureDetector(
-                  onTap: () => editName(context, store),
-                  child: Text(store.greeting.replaceFirst(', ', ',\n'), style: k.display.copyWith(color: k.ink, height: 1.08)),
-                ),
-              ),
-              if (name.isEmpty)
-                TextButton(
-                  onPressed: () => editName(context, store),
-                  style: TextButton.styleFrom(
-                    foregroundColor: _textStrong(k),
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(44, 40),
-                    alignment: Alignment.centerLeft,
-                  ),
-                  child: const Text('+ Isi namamu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                ),
-              if (streak.count > 0) ...[SizedBox(height: name.isEmpty ? 2 : 10), StreakChip(streak: streak, onTap: onAvatar)],
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        _Avatar(name: name, mood: store.moodOn(store.today), onTap: onAvatar),
-      ],
-    );
-  }
-}
-
-/// Inisial nama (atau ikon orang) dengan wajah mood hari ini di sudut; membuka tab Saya.
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, required this.mood, required this.onTap});
-  final String name;
-  final int? mood;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    final initials = parts.take(2).map((p) => p[0].toUpperCase()).join();
-    return Semantics(
-      button: true,
-      label: 'Buka Saya${mood != null ? ', mood hari ini ${BeresCopy.of(k.voice).moods[mood! - 1]}' : ''}',
-      excludeSemantics: true,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 30,
-        child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: k.tertiary.withValues(alpha: k.isDark ? .22 : .55),
-                  shape: k.pill ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: k.pill ? null : BorderRadius.circular(k.radius),
-                  border: Border.all(color: k.line),
-                ),
-                child: initials.isEmpty
-                    ? Icon(Icons.person_rounded, color: k.ink, size: 24)
-                    : Text(
-                        initials,
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: k.ink, letterSpacing: .5),
-                      ),
-              ),
-              if (mood != null)
-                Positioned(
-                  right: -2,
-                  bottom: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(color: k.bg, shape: BoxShape.circle),
-                    child: Icon(moodIcons[mood! - 1], size: 18, color: _textStrong(k)),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ======================================================================
-// Baris minggu
-// ======================================================================
-
-/// Tujuh hari dalam seminggu (Sen–Min). Pilihan ditandai bayangan yang meluncur ke tanggal yang diketuk;
-/// geser ke kiri/kanan atau pakai panah untuk pindah minggu.
-class WeekStrip extends StatelessWidget {
-  const WeekStrip({super.key, required this.store, required this.selected, required this.onSelect});
-  final BeresStore store;
-  final DateTime selected;
-  final ValueChanged<DateTime> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
     final today = store.today;
-    final monday = DateTime(selected.year, selected.month, selected.day - (selected.weekday - 1));
-    final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
-    final idx = selected.weekday - 1;
-    final radius = k.pill ? 18.0 : k.radius;
-    void shift(int weeks) => onSelect(DateTime(selected.year, selected.month, selected.day + 7 * weeks));
+    // Tanpa avatar di kanan atas: Saya sudah ada di tab bawah.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${bulanNama[days[3].month - 1]} ${days[3].year}',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: k.ink),
-              ),
-            ),
-            if (selected != today)
-              TextButton(
-                onPressed: () => onSelect(today),
-                style: TextButton.styleFrom(
-                  foregroundColor: _textStrong(k),
-                  minimumSize: const Size(44, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                child: const Text('Hari ini', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            IconButton(
-              tooltip: 'Minggu sebelumnya',
-              onPressed: () => shift(-1),
-              icon: Icon(Icons.chevron_left_rounded, color: k.muted),
-            ),
-            IconButton(
-              tooltip: 'Minggu berikutnya',
-              onPressed: () => shift(1),
-              icon: Icon(Icons.chevron_right_rounded, color: k.muted),
-            ),
-          ],
+        Text(
+          '${hariNama[today.weekday - 1]}, ${today.day} ${bulanNama[today.month - 1]}',
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: k.muted),
         ),
         const SizedBox(height: 4),
-        GestureDetector(
-          onHorizontalDragEnd: (e) {
-            final v = e.primaryVelocity ?? 0;
-            if (v.abs() > 250) shift(v < 0 ? 1 : -1);
-          },
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final slot = box.maxWidth / 7;
-              const gap = 3.0;
-              final ts = MediaQuery.textScalerOf(context);
-              final h = max(68.0, ts.scale(11.5) * 1.45 + ts.scale(17) * 1.45 + 26);
-              return SizedBox(
-                height: h,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Kartu hari yang tidak dipilih.
-                    for (var i = 0; i < 7; i++)
-                      Positioned(
-                        left: slot * i + gap,
-                        width: slot - gap * 2,
-                        top: 0,
-                        bottom: 0,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: k.surface,
-                            borderRadius: BorderRadius.circular(radius),
-                            border: Border.all(color: days[i] == today ? k.primary.withValues(alpha: .6) : k.line),
-                          ),
-                        ),
-                      ),
-                    // Bayangan pilihan meluncur ke hari yang diketuk.
-                    AnimatedPositioned(
-                      duration: context.motion(Motion.slide),
-                      curve: Motion.spring,
-                      left: slot * idx + gap,
-                      width: slot - gap * 2,
-                      top: 0,
-                      bottom: 0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(radius)),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < 7; i++)
-                          Expanded(
-                            child: _DayCell(store: store, day: days[i], selected: i == idx, onTap: () => onSelect(days[i])),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
+        // Judul layar = sapaan. Ketuk untuk mengisi atau mengganti nama.
+        Semantics(
+          button: true,
+          hint: 'Ganti nama',
+          child: GestureDetector(
+            onTap: () => editName(context, store),
+            child: Text(store.greeting.replaceFirst(', ', ',\n'), style: k.display.copyWith(color: k.ink, height: 1.08)),
           ),
         ),
+        if (name.isEmpty)
+          TextButton(
+            onPressed: () => editName(context, store),
+            style: TextButton.styleFrom(
+              foregroundColor: _textStrong(k),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 40),
+              alignment: Alignment.centerLeft,
+            ),
+            child: const Text('+ Isi namamu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          ),
+        if (streak.count > 0) ...[SizedBox(height: name.isEmpty ? 2 : 10), StreakChip(streak: streak, onTap: onMe)],
       ],
-    );
-  }
-}
-
-class _DayCell extends StatelessWidget {
-  const _DayCell({required this.store, required this.day, required this.selected, required this.onTap});
-  final BeresStore store;
-  final DateTime day;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    final mood = store.moodOn(day);
-    final open = store.hasOpenTasksOn(day);
-    final fg = selected ? k.onStrong : k.ink;
-    final sub = selected ? k.onStrong : k.muted;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label:
-          '${formatTanggal(day)}${day == store.today ? ', hari ini' : ''}${open ? ', ada tugas' : ''}'
-          '${mood != null ? ', mood ${BeresCopy.of(k.voice).moods[mood - 1]}' : ''}',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(k.pill ? 18 : k.radius),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedDefaultTextStyle(
-                duration: context.motion(Motion.fast),
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: sub, fontFamily: DefaultTextStyle.of(context).style.fontFamily),
-                child: Text(_hariPendek[day.weekday - 1]),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: context.motion(Motion.fast),
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: fg,
-                  fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                child: Text(day.day.toString().padLeft(2, '0')),
-              ),
-              const SizedBox(height: 3),
-              SizedBox(
-                height: 16,
-                child: mood != null
-                    ? Icon(moodIcons[mood - 1], size: 16, color: selected ? k.onStrong : _textStrong(k))
-                    : Center(
-                        child: Container(
-                          width: 4,
-                          height: 4,
-                          decoration: BoxDecoration(color: open ? (selected ? k.onStrong : k.primary) : Colors.transparent, shape: BoxShape.circle),
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -461,11 +210,14 @@ class _DayCell extends StatelessWidget {
 /// Kartu utama: pemandangan khas tema yang mataharinya (bulan, di Midnight) naik seiring tugas beres,
 /// lalu ringkasan rencana dengan bar dan persen.
 class ScenePlanCard extends StatelessWidget {
-  const ScenePlanCard({super.key, required this.store, required this.day, required this.tasks, required this.onFocus});
+  const ScenePlanCard({super.key, required this.store, required this.day, required this.tasks, required this.onFocus, this.focusLabel});
   final BeresStore store;
   final DateTime day;
   final List<Task> tasks;
   final VoidCallback onFocus;
+
+  /// Sisa waktu sesi fokus yang sedang berjalan; tombolnya jadi "Lanjut fokus" plus sisa waktu.
+  final ValueListenable<String?>? focusLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -509,25 +261,31 @@ class ScenePlanCard extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.topLeft,
                             child: Text(
-                              copy.hero,
+                              sayingFor(day),
                               style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 32 : 25, height: 1.05, color: k.ink),
                             ),
                           ),
                         ),
                       ),
                       const Spacer(),
-                      FilledButton.icon(
-                        onPressed: onFocus,
-                        iconAlignment: IconAlignment.end,
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                        label: const Text('Mulai fokus'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: k.strong,
-                          foregroundColor: k.onStrong,
-                          minimumSize: const Size(44, 42),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                      ValueListenableBuilder<String?>(
+                        valueListenable: focusLabel ?? const _NoLabel(),
+                        builder: (context, left, _) => FilledButton.icon(
+                          onPressed: onFocus,
+                          iconAlignment: IconAlignment.end,
+                          icon: Icon(left == null ? Icons.arrow_forward_rounded : Icons.timer_rounded, size: 18),
+                          label: Text(
+                            left == null ? 'Mulai fokus' : 'Lanjut fokus · $left',
+                            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: k.strong,
+                            foregroundColor: k.onStrong,
+                            minimumSize: const Size(44, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                          ),
                         ),
                       ),
                     ],
@@ -1387,40 +1145,6 @@ class MoodCard extends StatelessWidget {
   }
 }
 
-/// Kutipan harian dengan gaya bahasa pilihan user.
-class QuoteCard extends StatelessWidget {
-  const QuoteCard({super.key, required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 18, 18),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(k.tertiary.withValues(alpha: k.isDark ? .14 : .38), k.bg),
-        borderRadius: BorderRadius.circular(k.radius),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.format_quote_rounded, size: 30, color: k.isDark ? k.tertiary : k.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                text,
-                style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 22 : 18, height: 1.3, color: k.ink),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Pemilih mood ringkas (lima wajah dalam satu baris) untuk Kalender.
 class MoodRow extends StatelessWidget {
   const MoodRow({super.key, required this.store, required this.day});
@@ -1571,4 +1295,15 @@ class MoodWeekCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Label kosong untuk kartu tanpa timer.
+class _NoLabel implements ValueListenable<String?> {
+  const _NoLabel();
+  @override
+  String? get value => null;
+  @override
+  void addListener(VoidCallback listener) {}
+  @override
+  void removeListener(VoidCallback listener) {}
 }

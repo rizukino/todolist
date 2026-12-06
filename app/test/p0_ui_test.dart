@@ -109,47 +109,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tombol + tambah cepat memfokuskan kolom saat kosong dan menambah tugas saat terisi; ListTasksScreen membuka detail', (tester) async {
-    final now = DateTime(2026, 12, 5, 9);
-    final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
-    await store.load();
+  testWidgets(
+    'tombol + di tengah membuka lembar tulis yang langsung fokus; Tambahkan menambah tugas dan lembar tetap terbuka; ListTasksScreen membuka detail',
+    (tester) async {
+      final now = DateTime(2026, 12, 5, 9);
+      final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
+      await store.load();
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildTheme(BeresThemeId.mekar),
-        home: CelebrationLayer(child: HomeScreen(store: store)),
-      ),
-    );
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pumpAndSettle();
-
-    final plus = find.bySemanticsLabel('Tambah tugas');
-    await tester.tap(plus);
-    await tester.pump();
-    final quickField = tester.widget<TextField>(find.byType(TextField));
-    expect(quickField.focusNode!.hasFocus, isTrue);
-
-    await tester.enterText(find.byType(TextField), 'Beli kopi');
-    await tester.pump();
-    await tester.tap(plus);
-    await tester.pumpAndSettle();
-    expect(store.todayTasks.any((t) => t.title == 'Beli kopi'), isTrue);
-
-    // Buka ListTasksScreen dan ketuk TaskTile -> membuka TaskDetailScreen.
-    final inbox = store.inbox;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildTheme(BeresThemeId.mekar),
-        home: CelebrationLayer(
-          child: ListTasksScreen(store: store, list: inbox),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(BeresThemeId.mekar),
+          home: CelebrationLayer(child: HomeScreen(store: store)),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Beli kopi'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TaskDetailScreen), findsOneWidget);
-  });
+      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextField), findsNothing); // tidak ada kolom tulis tetap di Hari ini
+      await tester.tap(find.bySemanticsLabel('Tulis tugas').last);
+      await tester.pumpAndSettle();
+      final quickField = tester.widget<TextField>(find.byType(TextField));
+      expect(quickField.focusNode!.hasFocus, isTrue);
+      final send = find.byTooltip('Tambahkan');
+      expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.arrow_upward_rounded), matching: find.byType(IconButton))).onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField), 'Beli kopi');
+      await tester.pump();
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(store.todayTasks.any((t) => t.title == 'Beli kopi'), isTrue);
+      expect(find.text('1 tugas ditambahkan'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+      // Tutup lembar dengan mengetuk di luarnya.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+
+      // Buka ListTasksScreen dan ketuk TaskTile -> membuka TaskDetailScreen.
+      final inbox = store.inbox;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(BeresThemeId.mekar),
+          home: CelebrationLayer(
+            child: ListTasksScreen(store: store, list: inbox),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beli kopi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetailScreen), findsOneWidget);
+    },
+  );
 
   testWidgets('layar desktop 1280x800 membatasi CalendarView dan RepeatScreen <= 600px tanpa overflow', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
