@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Langkah kaki dari sensor HP. Diminta hanya saat user mengetuk "Hitung langkah". Tidak ada izin lokasi. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
     <application
         android:label="Beres"
         android:name="${applicationName}"

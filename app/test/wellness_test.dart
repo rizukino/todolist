@@ -39,7 +39,7 @@ Future<(BeresStore, Map<String, String>)> _store({DateTime? now, Map<String, Str
           persist: (k, v) => written[k] = v,
         )
         ..onboarded = true
-        ..loadExtras(moodsJson: '{}', bodyJson: saved['body_v1'], dismissJson: saved['dismiss_v1']);
+        ..loadExtras(moodsJson: '{}', bodyJson: saved['body_v1'], dismissJson: saved['dismiss_v1'], stepsJson: saved['steps_v1']);
   await s.load();
   return (s, written);
 }
@@ -47,6 +47,7 @@ Future<(BeresStore, Map<String, String>)> _store({DateTime? now, Map<String, Str
 void main() {
   setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
   uiTests();
+  stepTests();
   group('beban', () {
     test('poin sesuai tabel spec', () {
       expect(taskLoad(_t(), _day), 1);
@@ -295,5 +296,43 @@ void uiTests() {
     final (s, _) = await _store();
     await tester.pumpWidget(_app(Scaffold(body: PatternsCard(store: s))));
     expect(find.textContaining('polanya muncul di sini'), findsOneWidget);
+  });
+}
+
+void stepTests() {
+  final d = DateTime(2026, 12, 5);
+  final kemarin = DateTime(2026, 12, 4);
+  test('langkah: mulai dari nol, lanjut dari pembacaan terakhir kemarin, tahan HP dinyalakan ulang', () {
+    var (log, n) = stepUpdate(null, d, 10000);
+    expect(n, 0, reason: 'baru dinyalakan: hitung mulai sekarang');
+    (log, n) = stepUpdate(log, d, 12500);
+    expect(n, 2500);
+    (log, n) = stepUpdate(log, d, 300); // HP dinyalakan ulang
+    expect(n, 2800);
+    (log, n) = stepUpdate(StepLog(baseDate: kemarin, base: 100, lastDate: kemarin, last: 9000), d, 9400);
+    expect(n, 400, reason: 'langkah sejak pembacaan terakhir kemarin');
+    (log, n) = stepUpdate(StepLog(baseDate: DateTime(2026, 12, 1), base: 0, lastDate: DateTime(2026, 12, 1), last: 500), d, 9400);
+    expect(n, 0, reason: 'pembacaan terlalu lama: mulai lagi dari sekarang');
+    expect(StepLog.fromJson(log.toJson()).last, 9400);
+  });
+
+  test('store: langkah masuk ke catatan badan dan tersimpan', () async {
+    final (s, written) = await _store();
+    s.enableSteps();
+    s.recordSteps(5000);
+    s.recordSteps(6200);
+    expect(s.bodyOn(s.today).steps, 1200);
+    final (r, _) = await _store(saved: {'steps_v1': written['steps_v1']!});
+    expect(r.stepsOn, isTrue);
+    expect(
+      pickNudge(
+        now: DateTime(2026, 12, 5, 17),
+        mood: 4,
+        body: BodyDay(water: 6, meals: [true, true, true], steps: 1200),
+        load: LoadLevel.ringan,
+        focusedToday: false,
+      ),
+      Nudge.jalan,
+    );
   });
 }

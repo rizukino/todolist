@@ -5,6 +5,7 @@ import '../data/store.dart';
 import '../domain/task.dart';
 import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
+import '../platform/steps.dart';
 import 'breathe.dart';
 
 Color _textStrong(BeresTokens k) => k.isDark ? k.primary : k.strong;
@@ -232,8 +233,80 @@ class BodyCard extends StatelessWidget {
               ],
             ],
           ),
+          if (b.steps != null || (isToday && store.stepsAvailable)) ...[
+            const SizedBox(height: 16),
+            label('Langkah'),
+            _Steps(store: store, steps: b.steps, canEnable: isToday && !store.stepsOn),
+          ],
         ],
       ),
+    );
+  }
+}
+
+String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+
+/// Langkah dari sensor HP. Izin Aktivitas fisik baru diminta saat tombolnya diketuk.
+class _Steps extends StatelessWidget {
+  const _Steps({required this.store, required this.steps, required this.canEnable});
+  final BeresStore store;
+  final int? steps;
+  final bool canEnable;
+
+  Future<void> _enable(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await requestSteps()) {
+      messenger.showSnackBar(const SnackBar(content: Text('Izin Aktivitas fisik belum diberi. Bisa dinyalakan nanti di Setelan HP.')));
+      return;
+    }
+    store.enableSteps();
+    final r = await readSteps();
+    if (r != null) store.recordSteps(r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    if (canEnable) {
+      return Row(
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => _enable(context),
+            icon: const Icon(Icons.directions_walk_rounded, size: 18),
+            label: const Text('Hitung langkah'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: k.ink,
+              side: BorderSide(color: k.line, width: 1.4),
+              minimumSize: const Size(44, 44),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Dari sensor HP, tanpa lokasi.', style: TextStyle(color: k.muted, fontSize: 12.5, height: 1.3)),
+          ),
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          steps == null ? 'Belum terbaca' : '± ${_thousands(steps!)}',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: steps == null ? 14 : 18,
+            color: _textStrong(k),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(steps == null ? 'Buka lagi sebentar lagi.' : 'langkah, perkiraan dari sensor HP', style: TextStyle(color: k.muted, fontSize: 12.5)),
+        ),
+      ],
     );
   }
 }

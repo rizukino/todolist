@@ -44,6 +44,11 @@ class BeresStore extends ChangeNotifier {
   final Set<String> _dismissed = {};
   DateTime? _dismissedOn;
 
+  /// Langkah kaki: sensornya ada di HP ini (diisi StepSync), user sudah menyalakannya, dan pembacaan terakhir.
+  bool stepsAvailable = false;
+  bool stepsOn = false;
+  StepLog? _stepLog;
+
   /// Task berulang yang dicentang -> id kejadian berikutnya yang dibuat, supaya bisa dibatalkan.
   final Map<String, String> _spawned = {};
 
@@ -295,11 +300,12 @@ class BeresStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson, String? bodyJson, String? dismissJson}) {
+  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson, String? bodyJson, String? dismissJson, String? stepsJson}) {
     habits.clear();
     _loadMoods(moodsJson);
     _loadBody(bodyJson);
     _loadDismissed(dismissJson);
+    _loadSteps(stepsJson);
     List<T>? decode<T>(String? raw, T Function(Map<String, dynamic>) f, String key) {
       if (raw == null) return null;
       try {
@@ -402,6 +408,38 @@ class BeresStore extends ChangeNotifier {
     } catch (_) {
       persist?.call('body_v1_rusak', raw);
     }
+  }
+
+  void setStepsAvailable(bool v) {
+    stepsAvailable = v;
+    notifyListeners();
+  }
+
+  void enableSteps() {
+    stepsOn = true;
+    _saveSteps();
+    notifyListeners();
+  }
+
+  /// Catat pembacaan sensor langkah; langkah hari ini masuk ke catatan badan.
+  void recordSteps(double reading) {
+    final (log, steps) = stepUpdate(_stepLog, today, reading);
+    _stepLog = log;
+    _saveSteps();
+    updateBody(today, (b) => b.steps = steps);
+  }
+
+  void _saveSteps() => persist?.call('steps_v1', jsonEncode({'on': stepsOn, 'log': ?_stepLog?.toJson()}));
+
+  void _loadSteps(String? raw) {
+    stepsOn = false;
+    _stepLog = null;
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      stepsOn = m['on'] == true;
+      if (m['log'] is Map<String, dynamic>) _stepLog = StepLog.fromJson(m['log'] as Map<String, dynamic>);
+    } catch (_) {}
   }
 
   /// Beban tugas terbuka yang jatuh tempo sampai hari ini.

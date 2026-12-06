@@ -147,6 +147,11 @@ Rules:
 - The Living Scene Rule. Pemandangan adalah satu hal yang paling diingat: cuacanya ikut mood hari itu (1 hujan, 2 gerimis, 3 berawan, 4 cerah dengan burung, 5 bersinar; Midnight memakai bintang jatuh), dan setiap tugas beres menumbuhkan satu elemen tema (pohon sakura, rumah menyala, pagar teh), maksimal sepuluh, di kanan supaya tidak tertutup tombol. Gerakan cuaca berhenti saat animasi dikurangi.
 - The Rest Day Rule. Streak menghitung hari dengan tugas beres atau sesi fokus; satu hari bolong per pekan (Senin sampai Minggu) tidak memutus rentetan, dan hari ini yang belum aktif tidak pernah dianggap putus.
 - The Spill Not Fail Rule. Membatalkan sesi Fokus menumpahkan teh dengan kalimat yang menenangkan ("Seduh lagi kapan saja"), bukan pesan gagal.
+- The Gentle Load Rule. Beban hari (Ringan, Sedang, Padat) selalu tertulis sebagai teks; tawaran geser ke besok hanya muncul di hari Padat dengan mood 1 sampai 2, menyebut nama tugasnya dulu, tidak pernah memindahkan tugas penting, lewat tenggat, atau berulang, dan selalu bisa diurungkan.
+- The One Nudge Rule. Paling banyak satu kartu saran di Hari ini, ajakan ringan (bukan saran medis), dan yang ditutup tidak muncul lagi hari itu.
+- The Breath Rule. Jeda napas 4-2-6 sepuluh putaran memakai uap teh yang membesar dan mengecil; dengan animasi dikurangi hanya teks fase dan hitungan; berhenti di tengah memakai kalimat yang sama ringannya.
+- The Building Scene Rule. Kenalan punya pemandangan di atas: nama muncul di langit, tiap kesibukan menumbuhkan satu elemen, tipe mengganti dunianya, mood mengatur cuaca; mengecil saat keyboard terbuka.
+- The Local Pattern Rule. Pola dan saran dihitung di HP dari 28 hari terakhir, tanpa server; sebuah pola hanya tampil kalau tiap sisi pembandingnya punya minimal tiga hari. Langkah kaki dari sensor HP, tanpa lokasi, izinnya diminta saat tombolnya diketuk.
 Don't:
 - Don't membuat satu tampilan default yang hanya diganti warna aksennya.
 - Don't memakai font display tema untuk isi, tombol, atau label.

@@ -7,6 +7,7 @@ import 'audio/ambient.dart';
 import 'data/repository.dart';
 import 'data/store.dart';
 import 'platform/home_widget.dart';
+import 'platform/steps.dart';
 import 'theme/beres_theme.dart';
 import 'ui/celebration.dart';
 import 'ui/home_screen.dart';
@@ -59,10 +60,12 @@ Future<void> main() async {
       moodsJson: await read('moods_v1'),
       bodyJson: await read('body_v1'),
       dismissJson: await read('dismiss_v1'),
+      stepsJson: await read('steps_v1'),
     );
   runApp(BeresApp(store: store));
   await store.load();
   HomeWidgetSync(store); // widget layar utama Android; di platform lain tidak melakukan apa-apa
+  StepSync(store); // langkah kaki dari sensor Android, hanya kalau user menyalakannya
 }
 
 class BeresApp extends StatelessWidget {

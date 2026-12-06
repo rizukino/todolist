@@ -173,7 +173,7 @@ class _RecapScreenState extends State<RecapScreen> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final (bg, fg) = switch (_i) {
-      1 || 4 => (k.strong, k.onStrong),
+      1 || 5 => (k.strong, k.onStrong),
       _ => (k.bg, k.ink),
     };
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -532,8 +532,15 @@ class _Body extends StatelessWidget {
         children: [
           Icon(icon, size: 26, color: k.isDark ? k.primary : k.strong),
           const SizedBox(width: 14),
-          Text(n, style: k.display.copyWith(fontSize: 40, height: 1, color: k.ink)),
-          const SizedBox(width: 10),
+          SizedBox(
+            width: 78,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(n, style: k.display.copyWith(fontSize: 40, height: 1, color: k.ink)),
+            ),
+          ),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(label, style: TextStyle(fontSize: 16, height: 1.3, color: k.ink)),
           ),

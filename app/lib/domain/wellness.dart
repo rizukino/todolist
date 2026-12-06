@@ -184,10 +184,51 @@ Nudge? pickNudge({required DateTime now, int? mood, BodyDay? body, required Load
     (Nudge.minum, now.hour >= 15 && (body?.water ?? 0) < 4),
     (Nudge.makanSiang, now.hour >= 13 && !(body?.meals[1] ?? false)),
     (Nudge.peregangan, load == LoadLevel.padat),
-    (Nudge.jalan, now.hour >= 16 && focusedToday),
+    (Nudge.jalan, now.hour >= 16 && (focusedToday || (body?.steps != null && body!.steps! < 3000))),
   ];
   for (final (n, ok) in rules) {
     if (ok && !dismissed.contains(n)) return n;
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Langkah kaki (P1)
+// ---------------------------------------------------------------------------
+
+/// Pembacaan sensor penghitung langkah yang disimpan Beres. Sensornya memberi total sejak HP dinyalakan,
+/// jadi langkah hari ini = pembacaan sekarang dikurangi [base] (pembacaan terakhir kemarin, atau saat mulai dihitung).
+class StepLog {
+  const StepLog({required this.baseDate, required this.base, required this.lastDate, required this.last});
+  final DateTime baseDate, lastDate;
+  final double base, last;
+
+  Map<String, dynamic> toJson() => {'bd': _iso(baseDate), 'b': base, 'ld': _iso(lastDate), 'l': last};
+  static StepLog fromJson(Map<String, dynamic> j) => StepLog(
+    baseDate: DateTime.parse(j['bd'] as String),
+    base: (j['b'] as num).toDouble(),
+    lastDate: DateTime.parse(j['ld'] as String),
+    last: (j['l'] as num).toDouble(),
+  );
+}
+
+String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
+
+/// Catat [reading] untuk [today]; kembalikan log baru dan perkiraan langkah hari ini.
+(StepLog, int) stepUpdate(StepLog? log, DateTime today, double reading) {
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
+  double base;
+  if (log == null) {
+    base = reading; // mulai dihitung sekarang
+  } else if (log.baseDate != today) {
+    // Hari baru. Kalau HP dinyalakan ulang sejak pembacaan terakhir, hitungannya mulai dari nol.
+    base = reading < log.last ? 0 : (log.lastDate == yesterday ? log.last : reading);
+  } else if (reading < log.last) {
+    // Dinyalakan ulang hari ini: langkah yang sudah terhitung tetap dipertahankan.
+    base = -(log.last - log.base);
+  } else {
+    base = log.base;
+  }
+  final steps = max(0, (reading - base).round());
+  return (StepLog(baseDate: today, base: base, lastDate: today, last: reading), steps);
 }

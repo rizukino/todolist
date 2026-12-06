@@ -14,10 +14,12 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var player: MediaPlayer? = null
+    private var steps: StepCounter? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         configureShare(flutterEngine)
+        steps = StepCounter(this, flutterEngine.dartExecutor.binaryMessenger)
         // Suara latar Fokus: satu file OGG yang diulang terus (MediaPlayer mengulang OGG tanpa jeda).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "beres/ambient").setMethodCallHandler { call, result ->
             try {
@@ -135,6 +137,12 @@ class MainActivity : FlutterActivity() {
             it.release()
         }
         player = null
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (steps?.onPermissionResult(requestCode, grantResults) != true) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        }
     }
 
     override fun onDestroy() {
