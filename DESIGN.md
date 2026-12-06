@@ -151,6 +151,7 @@ Rules:
 - The One Nudge Rule. Paling banyak satu kartu saran di Hari ini, ajakan ringan (bukan saran medis), dan yang ditutup tidak muncul lagi hari itu.
 - The Breath Rule. Jeda napas 4-2-6 sepuluh putaran memakai uap teh yang membesar dan mengecil; dengan animasi dikurangi hanya teks fase dan hitungan; berhenti di tengah memakai kalimat yang sama ringannya.
 - The Building Scene Rule. Kenalan punya pemandangan di atas: nama muncul di langit, tiap kesibukan menumbuhkan satu elemen, tipe mengganti dunianya, mood mengatur cuaca; mengecil saat keyboard terbuka.
+- The Suggest Not Assign Rule. Kenalan tidak pernah menaruh tugas di daftar user; kesibukan yang dipilih jadi kartu saran "Mau mulai dari sini?" yang diketuk untuk menambah atau ditutup. Setiap tugas bisa dihapus dengan geser ke kiri (ke kanan untuk beres), selalu dengan Urungkan.
 - The Local Pattern Rule. Pola dan saran dihitung di HP dari 28 hari terakhir, tanpa server; sebuah pola hanya tampil kalau tiap sisi pembandingnya punya minimal tiga hari. Langkah kaki dari sensor HP, tanpa lokasi, izinnya diminta saat tombolnya diketuk.
 Don't:
 - Don't membuat satu tampilan default yang hanya diganti warna aksennya.

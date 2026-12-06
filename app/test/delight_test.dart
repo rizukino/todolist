@@ -33,6 +33,7 @@ DateTime _d(int day, [int month = 12]) => DateTime(2026, month, day);
 
 void main() {
   setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
+  hapusTests();
 
   group('streak dengan hari libur', () {
     test('satu hari bolong dalam sepekan tidak memutus rentetan', () {
@@ -189,5 +190,54 @@ void main() {
     final img = await tester.runAsync(() => renderWidgetScene(c));
     expect(img!.width, 960);
     expect(img.height, 360);
+  });
+}
+
+void hapusTests() {
+  testWidgets('geser ke kiri menghapus tugas, Urungkan mengembalikannya', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final s = await _store();
+    final t = s.todayTasks.firstWhere((t) => !t.done);
+    await tester.pumpWidget(_wrap(HomeScreen(store: s)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text(t.title), const Offset(-60, 0));
+    await tester.pumpAndSettle();
+    expect(s.byId(t.id), isNotNull, reason: 'geseran pendek tidak menghapus');
+    await tester.drag(find.text(t.title), const Offset(-240, 0));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(s.byId(t.id), isNull);
+    expect(find.text('"${t.title}" dihapus'), findsOneWidget);
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(s.byId(t.id), isNotNull);
+    tester.view.reset();
+  });
+
+  testWidgets('saran tugas pertama: ketuk untuk menambah, tutup untuk membuang', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final s = await _store();
+    s.applyProfile(areas: {'kerja', 'konten'});
+    await tester.pumpWidget(_wrap(HomeScreen(store: s)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(s.todayTasks, isEmpty);
+    expect(find.text('Mau mulai dari sini?'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Tambahkan Catat 3 ide konten'));
+    await tester.pumpAndSettle();
+    expect(s.todayTasks.single.title, 'Catat 3 ide konten');
+    await tester.tap(find.byTooltip('Tutup saran'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mau mulai dari sini?'), findsNothing);
+    expect(s.todayTasks.length, 1);
+    tester.view.reset();
   });
 }

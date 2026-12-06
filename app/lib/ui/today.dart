@@ -57,6 +57,15 @@ class TodayView extends StatelessWidget {
             const SizedBox(height: 16),
             ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: () => onGo(2)),
             _Appear(
+              child: isToday && store.starterAreas.isNotEmpty
+                  ? Padding(
+                      key: const ValueKey('mulai'),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: StarterCard(store: store),
+                    )
+                  : null,
+            ),
+            _Appear(
               child: isToday && store.heavyDayOffer.isNotEmpty
                   ? Padding(
                       key: const ValueKey('berat'),
@@ -1112,6 +1121,20 @@ class _TimelineRow extends StatelessWidget {
     ];
     return SwipeToDone(
       done: t.done,
+      onDelete: () {
+        final messenger = ScaffoldMessenger.of(context);
+        final removed = store.delete(t.id);
+        if (removed == null) return;
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('"${removed.title}" dihapus'),
+              duration: const Duration(seconds: 5),
+              action: SnackBarAction(label: 'Urungkan', onPressed: () => store.restore(removed)),
+            ),
+          );
+      },
       onCommit: (pos) {
         final wasDone = t.done;
         final allDone = store.toggleDone(t.id);

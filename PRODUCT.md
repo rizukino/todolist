@@ -22,7 +22,7 @@ To-do list yang terasa personal sejak menit pertama, dan isinya lebih dari sekad
 
 ## Positioning
 
-Onboarding adalah kenalan singkat tanpa login (login anonim jalan di belakang): nama, kesibukan (maks. tiga, masing-masing jadi satu tugas pertama hari ini), tipe user, dan mood hari ini. Tema lalu dipilihkan sebagai hasilnya: terencana ke Matcha (hijau teh dan krem), ngalir ke Sakura (pink), gas kalau mepet ke Midnight (biru malam dengan aksen oranye), dan bisa digeser ke tema lain sebelum masuk. Tidak ada pertanyaan gender. Tema bisa diganti kapan saja, dan mengubah warna, huruf, bentuk, gambar progres, dan selebrasi, bukan cuma warna aksen. Gaya bahasa (Hangat, Lugas, Tenang) awalnya ikut tema yang dipilih, lalu bisa diganti sendiri di Saya tanpa mengubah tema. Di kode dan DESIGN.md, ketiga tema masih bernama mekar, tangguh, dan kalem.
+Onboarding adalah kenalan singkat tanpa login (login anonim jalan di belakang): nama, kesibukan (maks. tiga, masing-masing jadi satu saran tugas pertama yang bisa diketuk atau ditutup), tipe user, dan mood hari ini. Tema lalu dipilihkan sebagai hasilnya: terencana ke Matcha (hijau teh dan krem), ngalir ke Sakura (pink), gas kalau mepet ke Midnight (biru malam dengan aksen oranye), dan bisa digeser ke tema lain sebelum masuk. Tidak ada pertanyaan gender. Tema bisa diganti kapan saja, dan mengubah warna, huruf, bentuk, gambar progres, dan selebrasi, bukan cuma warna aksen. Gaya bahasa (Hangat, Lugas, Tenang) awalnya ikut tema yang dipilih, lalu bisa diganti sendiri di Saya tanpa mengubah tema. Di kode dan DESIGN.md, ketiga tema masih bernama mekar, tangguh, dan kalem.
 
 ## Operating Context
 

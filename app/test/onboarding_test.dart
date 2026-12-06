@@ -92,11 +92,15 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(store.onboarded, isTrue);
     expect(saved['onboarded'], 'true');
-    final titles = store.todayTasks.map((t) => t.title).toList();
-    // Tugas contoh diganti tugas pertama milik user, dan yang milik user ada di urutan teratas.
-    expect(store.todayTasks.length, 2);
-    expect(store.todayTasks.any((t) => t.id.startsWith(BeresStore.demoIdPrefix)), isFalse);
-    expect(titles, containsAll(['Cek tugas kuliah minggu ini', 'Jalan kaki 15 menit']));
+    // Tugas contoh dibuang; tugas pertama hanya jadi saran, tidak ada yang masuk daftar tanpa diketuk.
+    expect(store.todayTasks, isEmpty);
+    expect(store.starterAreas, ['kuliah', 'selfcare']);
+    expect(saved['starter_v1'], '["kuliah","selfcare"]');
+    store.addStarter('kuliah');
+    expect(store.todayTasks.single.title, 'Cek tenggat tugas kuliah minggu ini');
+    expect(store.starterAreas, ['selfcare']);
+    store.dismissStarter();
+    expect(store.starterAreas, isEmpty);
     expect(saved['profile_v1'], contains('rush'));
     expect(store.moods.keys, [store.today]); // tanpa mood contoh
     tester.view.reset();

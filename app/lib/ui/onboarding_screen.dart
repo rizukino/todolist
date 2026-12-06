@@ -7,6 +7,7 @@ import '../data/store.dart';
 import '../theme/beres_theme.dart';
 import 'celebration.dart';
 import 'today.dart';
+import 'wellness_ui.dart';
 import 'widgets.dart';
 
 /// Kanvas netral sebelum tema terpilih: putih, tinta gelap, garis abu. Aksennya warna tiga tema.
@@ -23,15 +24,6 @@ const _types = [
   ('flow', 'Ngalir aja', 'Yang penting jalan, satu-satu.', Icons.air_rounded, BeresThemeId.mekar),
   ('rush', 'Gas kalau udah mepet', 'Deadline itu bahan bakar.', Icons.bolt_rounded, BeresThemeId.tangguh),
 ];
-
-const _areaIcons = {
-  'kuliah': Icons.school_rounded,
-  'kerja': Icons.work_rounded,
-  'bisnis': Icons.storefront_rounded,
-  'konten': Icons.photo_camera_rounded,
-  'rumah': Icons.home_rounded,
-  'selfcare': Icons.spa_rounded,
-};
 
 const _moodWords = ['Berat banget', 'Kurang oke', 'Biasa aja', 'Lumayan', 'Senang banget'];
 
@@ -406,7 +398,7 @@ class _AreasStep extends StatelessWidget {
     final palette = [for (final id in BeresThemeId.values) BeresTokens.forId(id)];
     return _StepScroll(
       children: [
-        const _Question('Lagi sibuk ngurusin apa aja?', 'Pilih sampai tiga. Beres siapin tugas pertamamu dari sini.'),
+        const _Question('Lagi sibuk ngurusin apa aja?', 'Pilih sampai tiga. Beres kasih saran tugas pertama dari sini.'),
         const SizedBox(height: 26),
         Wrap(
           spacing: 10,
@@ -415,7 +407,7 @@ class _AreasStep extends StatelessWidget {
             for (final (i, e) in BeresStore.profileAreas.entries.indexed)
               _Sticker(
                 label: e.value.$1,
-                icon: _areaIcons[e.key]!,
+                icon: areaIcons[e.key]!,
                 selected: selected.contains(e.key),
                 enabled: !full || selected.contains(e.key),
                 tilt: (i.isEven ? -1 : 1) * (2.0 + i % 3),

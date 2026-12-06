@@ -109,7 +109,7 @@ class BeresStore extends ChangeNotifier {
   /// Bidang yang bisa dipilih saat profiling, dengan tugas pertama yang disiapkan untuk hari ini
   /// dan list tujuannya (null = Inbox).
   static const profileAreas = {
-    'kuliah': ('Kuliah', 'Cek tugas kuliah minggu ini', null),
+    'kuliah': ('Kuliah', 'Cek tenggat tugas kuliah minggu ini', null),
     'kerja': ('Kerja', 'Tulis 3 prioritas kerja hari ini', 'Kerja'),
     'bisnis': ('Bisnis', 'Cek pesanan dan pembayaran masuk', null),
     'konten': ('Konten', 'Catat 3 ide konten', null),
@@ -117,9 +117,13 @@ class BeresStore extends ChangeNotifier {
     'selfcare': ('Self-care', 'Jalan kaki 15 menit', null),
   };
 
-  /// Terapkan jawaban profiling: satu tugas pertama per bidang (maks. tiga) dan simpan jawabannya.
+  /// Kesibukan dari kenalan yang sarannya belum ditambahkan atau ditutup. Saran, bukan tugas:
+  /// tugas baru masuk daftar hanya kalau user mengetuknya.
+  final List<String> starterAreas = [];
+
+  /// Terapkan jawaban profiling: tugas contoh diganti saran tugas pertama (maks. tiga) yang bisa dipilih.
   void applyProfile({required Set<String> areas, String? type}) {
-    // Kalau user sudah cerita kesibukannya, tugas contoh diganti tugas miliknya sendiri.
+    // Kalau user sudah cerita kesibukannya, tugas contoh dibuang; daftarnya miliknya sendiri.
     if (areas.isNotEmpty) {
       for (final t in [..._tasks.where((t) => t.id.startsWith(demoIdPrefix))]) {
         _remove(t.id);
@@ -128,16 +132,41 @@ class BeresStore extends ChangeNotifier {
       moods.removeWhere((d, _) => d != today);
       _saveMoods();
     }
-    for (final a in areas.take(3)) {
-      final p = profileAreas[a];
-      if (p == null) continue;
-      final list = p.$3 == null ? inbox : lists.where((l) => l.name == p.$3).firstOrNull ?? inbox;
-      final t = Task(id: newId(), listId: list.id, title: p.$2, dueDate: today, sortOrder: -3 + areas.toList().indexOf(a));
-      _tasks.add(t);
-      _sync(repo.upsert(t));
-    }
+    starterAreas
+      ..clear()
+      ..addAll(areas.where(profileAreas.containsKey).take(3));
+    _saveStarter();
     persist?.call('profile_v1', jsonEncode({'areas': areas.take(3).toList(), 'type': type}));
     notifyListeners();
+  }
+
+  /// Tambahkan saran tugas pertama untuk [area] ke hari ini.
+  Task? addStarter(String area) {
+    final p = profileAreas[area];
+    if (p == null || !starterAreas.remove(area)) return null;
+    final list = p.$3 == null ? inbox : lists.where((l) => l.name == p.$3).firstOrNull ?? inbox;
+    final t = Task(id: newId(), listId: list.id, title: p.$2, dueDate: today, sortOrder: -3);
+    _tasks.add(t);
+    _sync(repo.upsert(t));
+    _saveStarter();
+    notifyListeners();
+    return t;
+  }
+
+  void dismissStarter() {
+    starterAreas.clear();
+    _saveStarter();
+    notifyListeners();
+  }
+
+  void _saveStarter() => persist?.call('starter_v1', jsonEncode(starterAreas));
+
+  void _loadStarter(String? raw) {
+    starterAreas.clear();
+    if (raw == null) return;
+    try {
+      starterAreas.addAll((jsonDecode(raw) as List).whereType<String>().where(profileAreas.containsKey));
+    } catch (_) {}
   }
 
   void finishOnboarding() {
@@ -300,12 +329,13 @@ class BeresStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson, String? bodyJson, String? dismissJson, String? stepsJson}) {
+  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson, String? bodyJson, String? dismissJson, String? stepsJson, String? starterJson}) {
     habits.clear();
     _loadMoods(moodsJson);
     _loadBody(bodyJson);
     _loadDismissed(dismissJson);
     _loadSteps(stepsJson);
+    _loadStarter(starterJson);
     List<T>? decode<T>(String? raw, T Function(Map<String, dynamic>) f, String key) {
       if (raw == null) return null;
       try {

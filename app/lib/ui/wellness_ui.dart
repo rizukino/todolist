@@ -18,6 +18,103 @@ BoxDecoration _flatCard(BeresTokens k) => BoxDecoration(
 
 const _cardTitle = TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5);
 
+/// Ikon tiap kesibukan di kenalan dan kartu saran tugas pertama.
+const areaIcons = {
+  'kuliah': Icons.school_rounded,
+  'kerja': Icons.work_rounded,
+  'bisnis': Icons.storefront_rounded,
+  'konten': Icons.photo_camera_rounded,
+  'rumah': Icons.home_rounded,
+  'selfcare': Icons.spa_rounded,
+};
+
+// ---------------------------------------------------------------------------
+// Saran tugas pertama (dari kenalan)
+// ---------------------------------------------------------------------------
+
+/// Tugas pertama dari kesibukan yang dipilih saat kenalan, sebagai saran: ketuk untuk menambah, atau tutup.
+class StarterCard extends StatelessWidget {
+  const StarterCard({super.key, required this.store});
+  final BeresStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 6, 8),
+      decoration: _flatCard(k),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Mau mulai dari sini?', style: _cardTitle),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Dari kesibukan yang kamu pilih. Ketuk untuk menambah, atau tulis sendiri di kolom bawah.',
+                        style: TextStyle(color: k.muted, fontSize: 13, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tutup saran',
+                onPressed: store.dismissStarter,
+                icon: Icon(Icons.close_rounded, size: 18, color: k.muted),
+                style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final a in store.starterAreas)
+            Semantics(
+              button: true,
+              label: 'Tambahkan ${BeresStore.profileAreas[a]!.$2}',
+              excludeSemantics: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(k.tileRadius),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  store.addStarter(a);
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 6, 10, 6),
+                    child: Row(
+                      children: [
+                        Icon(areaIcons[a], size: 20, color: _textStrong(k)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(BeresStore.profileAreas[a]!.$2, style: TextStyle(color: k.ink, fontSize: 14.5, height: 1.35)),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.pill ? 999 : k.tileRadius * .6)),
+                          child: Icon(Icons.add_rounded, size: 20, color: k.onStrong),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tingkat beban di kartu rencana
 // ---------------------------------------------------------------------------
