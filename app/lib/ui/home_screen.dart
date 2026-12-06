@@ -33,6 +33,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _add.addListener(() => setState(() {}));
+    _timer
+      ..sound = widget.store.focusSound
+      ..volume = widget.store.focusVolume
+      ..onAudioChanged = widget.store.setFocusAudio;
     _timer.onDone = (min, taskId) {
       final title = taskId == null ? null : widget.store.byId(taskId)?.title;
       widget.store.addFocus(min, taskTitle: title);

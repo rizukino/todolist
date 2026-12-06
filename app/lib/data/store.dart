@@ -218,6 +218,27 @@ class BeresStore extends ChangeNotifier {
   // ---------- Kebiasaan ----------
 
   /// Dipanggil sekali saat aplikasi dibuka, dengan isi yang tersimpan (null = belum pernah).
+  /// Suara latar Fokus terakhir yang dipilih, dan volumenya.
+  String focusSound = 'hening';
+  double focusVolume = .7;
+
+  void setFocusAudio(String sound, double volume) {
+    focusSound = sound;
+    focusVolume = volume;
+    persist?.call('focus_audio', jsonEncode({'sound': sound, 'volume': volume}));
+  }
+
+  void loadFocusAudio(String? raw) {
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      const known = {'hening', 'hujan', 'hutan', 'ombak', 'kafe'};
+      if (known.contains(m['sound'])) focusSound = m['sound'] as String;
+      final v = m['volume'];
+      if (v is num) focusVolume = v.toDouble().clamp(0, 1);
+    } catch (_) {}
+  }
+
   void loadExtras({String? habitsJson, String? focusJson, String? moodsJson}) {
     habits.clear();
     _loadMoods(moodsJson);

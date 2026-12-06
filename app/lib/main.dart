@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'audio/ambient.dart';
 import 'data/repository.dart';
 import 'data/store.dart';
 import 'theme/beres_theme.dart';
@@ -16,6 +17,7 @@ const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Ambient.backendFactory = platformAmbientBackend;
   GoogleFonts.config.allowRuntimeFetching = false; // font dibundel, aplikasi tetap rapi saat offline
   final prefs = SharedPreferencesAsync();
 
@@ -49,6 +51,7 @@ Future<void> main() async {
     ..voice = themes[await read('gender')] ?? theme
     ..onboarded = await read('onboarded') == 'true'
     ..userName = await read('name') ?? ''
+    ..loadFocusAudio(await read('focus_audio'))
     ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'), moodsJson: await read('moods_v1'));
   runApp(BeresApp(store: store));
   await store.load();

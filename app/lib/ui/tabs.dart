@@ -8,6 +8,7 @@ import '../data/store.dart';
 import '../domain/habit.dart';
 import '../domain/holidays.dart';
 import '../domain/recurrence.dart';
+import '../audio/ambient.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
@@ -321,10 +322,31 @@ class FocusTimer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Suara latar pilihan user. Untuk sekarang hanya tampilan; audionya menyusul.
+  /// Suara latar: diputar berulang selama sesi berjalan; saat belum berjalan, memilih suara memutar contoh singkat.
+  final ambient = Ambient(Ambient.backendFactory());
   String sound = 'hening';
+  double volume = .7;
+
+  /// Dipanggil setiap suara atau volume berganti (untuk disimpan).
+  void Function(String sound, double volume)? onAudioChanged;
+
   void setSound(String s) {
     sound = s;
+    if (s == 'hening') {
+      ambient.stop();
+    } else if (running) {
+      ambient.play(s, volume);
+    } else {
+      ambient.preview(s, volume);
+    }
+    onAudioChanged?.call(sound, volume);
+    notifyListeners();
+  }
+
+  void setVolume(double v) {
+    volume = v.clamp(0, 1);
+    ambient.setVolume(volume);
+    onAudioChanged?.call(sound, volume);
     notifyListeners();
   }
 
@@ -355,6 +377,7 @@ class FocusTimer extends ChangeNotifier {
         notifyListeners();
       }
     });
+    if (sound != 'hening') ambient.play(sound, volume);
     notifyListeners();
   }
 
@@ -362,6 +385,7 @@ class FocusTimer extends ChangeNotifier {
     _pausedLeft = left;
     _endsAt = null;
     _tick?.cancel();
+    ambient.stop();
     notifyListeners();
   }
 
@@ -369,6 +393,7 @@ class FocusTimer extends ChangeNotifier {
     _endsAt = null;
     _pausedLeft = null;
     _tick?.cancel();
+    ambient.stop();
     notifyListeners();
   }
 
@@ -381,6 +406,7 @@ class FocusTimer extends ChangeNotifier {
   @override
   void dispose() {
     _tick?.cancel();
+    ambient.dispose();
     super.dispose();
   }
 }
@@ -516,7 +542,24 @@ class FocusView extends StatelessWidget {
             SectionLabel('Suara latar'),
             _SoundPicker(selected: timer.sound, onChanged: timer.setSound),
             const SizedBox(height: 6),
-            Text('Audio menyusul. Untuk sekarang semua pilihan masih hening.', style: TextStyle(color: k.muted, fontSize: 12.5)),
+            if (timer.sound == 'hening')
+              Text('Ketuk suara untuk mendengar contoh. Selama sesi, suaranya berputar terus.', style: TextStyle(color: k.muted, fontSize: 12.5, height: 1.35))
+            else
+              Row(
+                children: [
+                  Icon(Icons.volume_down_rounded, color: k.muted, size: 20),
+                  Expanded(
+                    child: Slider(
+                      value: timer.volume,
+                      onChanged: timer.setVolume,
+                      activeColor: _strongText(k),
+                      inactiveColor: k.line,
+                      semanticFormatterCallback: (v) => 'Volume ${(v * 100).round()} persen',
+                    ),
+                  ),
+                  Icon(Icons.volume_up_rounded, color: k.muted, size: 20),
+                ],
+              ),
             // Tombol lebar hanya muncul selama sesi berjalan; memulai cukup dari tombol di tengah cincin.
             if (timer.active) ...[
               const SizedBox(height: 18),
