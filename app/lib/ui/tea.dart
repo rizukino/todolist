@@ -29,9 +29,12 @@ Path cupPath(Rect r) {
 /// Cangkir yang terisi seiring sesi berjalan. [level] 0..1, [t] fase uap/riak 0..1,
 /// [tilt] kemiringan saat tumpah (radian), [puddle] 0..1 genangan di tatakan.
 class TeaCupPainter extends CustomPainter {
-  TeaCupPainter(this.k, {required this.level, this.t = 0, this.steam = false, this.tilt = 0, this.puddle = 0, this.pour = 0});
+  TeaCupPainter(this.k, {required this.level, this.t = 0, this.steam = false, this.tilt = 0, this.puddle = 0, this.pour = 0, this.breath});
   final BeresTokens k;
   final double level, t, tilt, puddle, pour;
+
+  /// Jeda napas: 0 (habis menghembuskan) sampai 1 (penuh). Uapnya tinggi-rendah mengikuti napas.
+  final double? breath;
   final bool steam;
 
   @override
@@ -65,8 +68,30 @@ class TeaCupPainter extends CustomPainter {
       ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1);
     final bodyPath = cupPath(cup).transform(m.storage);
 
+    // Uap napas: tiga gumpal yang memanjang saat tarik napas dan memendek saat menghembuskan.
+    if (breath != null) {
+      final b = breath!.clamp(0.0, 1.0);
+      final p = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 + 2 * b
+        ..strokeCap = StrokeCap.round
+        ..color = (k.isDark ? const Color(0xFFB8C6DD) : k.muted).withValues(alpha: .22 + .38 * b);
+      final len = h * (.05 + .32 * b);
+      for (var i = 0; i < 3; i++) {
+        final x = cx + (i - 1) * w * .12;
+        final y0 = cup.top - 8;
+        final sway = sin(t * pi * 2 + i) * 4;
+        c.drawPath(
+          Path()
+            ..moveTo(x, y0)
+            ..cubicTo(x - 9 + sway, y0 - len * .35, x + 9 + sway, y0 - len * .65, x + sway, y0 - len),
+          p,
+        );
+      }
+    }
+
     // Uap di atas bibir cangkir.
-    if (steam && tilt == 0) {
+    if (steam && tilt == 0 && breath == null) {
       final p = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4
@@ -171,7 +196,8 @@ class TeaCupPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(TeaCupPainter o) => o.level != level || o.t != t || o.tilt != tilt || o.puddle != puddle || o.pour != pour || o.k != k || o.steam != steam;
+  bool shouldRepaint(TeaCupPainter o) =>
+      o.level != level || o.t != t || o.tilt != tilt || o.puddle != puddle || o.pour != pour || o.k != k || o.steam != steam || o.breath != breath;
 }
 
 /// Cangkir Fokus: terisi pelan selama sesi, beruap saat berjalan, dan tumpah kalau sesi dibatalkan.

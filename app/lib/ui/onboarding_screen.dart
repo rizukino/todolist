@@ -144,6 +144,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 children: [
                   _TopBar(step: _step, total: _questions, onBack: _step == 0 ? null : () => _go(_step - 1), onSkip: () => _go(_questions)),
+                  _OnboardScene(step: _step, name: _name.text, areas: _areas.length, type: _type, mood: _step >= 3 ? _mood : null),
                   Expanded(child: ClipRect(child: switcher)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -162,6 +163,70 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 // ======================================================================
 // Bagian bersama
 // ======================================================================
+
+/// Pemandangan yang terbentuk sambil kenalan: nama muncul di langit, tiap kesibukan menumbuhkan satu elemen,
+/// tipe mengganti dunianya (terencana ke Matcha, ngalir ke Sakura, mepet ke Midnight), mood mengatur cuaca,
+/// dan matahari naik setiap langkah. Mengecil saat ruangnya sempit (keyboard terbuka).
+class _OnboardScene extends StatelessWidget {
+  const _OnboardScene({required this.step, required this.name, required this.areas, required this.type, required this.mood});
+  final int step, areas;
+  final String name;
+  final String? type;
+  final int? mood;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = _types.where((t) => t.$1 == type).firstOrNull?.$5 ?? BeresThemeId.kalem;
+    final k = BeresTokens.forId(id);
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    final mq = MediaQuery.of(context);
+    final room = mq.size.height - mq.viewInsets.bottom - mq.padding.vertical;
+    final h = (room * .19).clamp(64.0, 148.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: ExcludeSemantics(
+        child: AnimatedContainer(
+          duration: context.motion(Motion.fast),
+          curve: Motion.emphasized,
+          height: h,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(max(16, k.radius))),
+          child: AnimatedSwitcher(
+            duration: context.motion(const Duration(milliseconds: 700)),
+            switchInCurve: Curves.easeOut,
+            layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+            child: Theme(
+              key: ValueKey(id),
+              data: buildTheme(id),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  LivingScene(progress: .12 + step * .2, mood: mood, done: areas),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    top: 12,
+                    child: AnimatedSwitcher(
+                      duration: context.motion(Motion.fast),
+                      child: first.isEmpty
+                          ? const SizedBox.shrink()
+                          : FittedBox(
+                              key: const ValueKey('nama'),
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topLeft,
+                              child: Text('Hai, $first', maxLines: 1, style: k.display.copyWith(fontSize: 26, height: 1.05, color: k.ink)),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.step, required this.total, required this.onBack, required this.onSkip});

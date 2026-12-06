@@ -164,14 +164,14 @@ void main() {
       expect(RecapData(s).topMood, 4);
     });
 
-    testWidgets('lima halaman bisa dilewati, halaman akhir bisa disimpan', (tester) async {
+    testWidgets('enam halaman bisa dilewati, halaman akhir bisa disimpan', (tester) async {
       tester.view.physicalSize = const Size(720, 1480);
       tester.view.devicePixelRatio = 2;
       final s = await _store();
       await tester.pumpWidget(_wrap(RecapScreen(store: s), still: true));
       await tester.pumpAndSettle();
       expect(find.text('5 sampai 5 Des'), findsNothing);
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 5; i++) {
         await tester.tap(find.byTooltip('Berikutnya'));
         await tester.pumpAndSettle();
       }

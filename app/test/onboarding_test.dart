@@ -3,6 +3,7 @@ import 'package:beres/data/store.dart';
 import 'package:beres/theme/beres_theme.dart';
 import 'package:beres/ui/celebration.dart';
 import 'package:beres/ui/onboarding_screen.dart';
+import 'package:beres/ui/today.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,8 +47,12 @@ void main() {
     await tester.pumpWidget(_app(store));
     await _settle(tester);
 
+    // Pemandangan di atas: mulai dari Matcha, nama muncul di langitnya.
+    LandscapePainter scene() => tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<LandscapePainter>().last;
+    expect(scene().k.id, BeresThemeId.kalem);
     await tester.enterText(find.byType(TextField), 'Salsa Nabila');
     await tester.pump();
+    expect(find.text('Hai, Salsa'), findsOneWidget);
     await tester.tap(find.text('Lanjut'));
     await _settle(tester);
 
@@ -60,7 +65,9 @@ void main() {
     // Lanjut belum bisa sebelum memilih tipe.
     expect(tester.widget<FilledButton>(find.ancestor(of: find.text('Lanjut'), matching: find.byType(FilledButton))).onPressed, isNull);
     await tester.tap(find.bySemanticsLabel(RegExp('^Gas kalau udah mepet')));
-    await tester.pump();
+    await _settle(tester);
+    expect(scene().k.id, BeresThemeId.tangguh, reason: 'tipe mepet mengubah pemandangan ke Midnight');
+    expect(scene().grown, 2, reason: 'dua kesibukan, dua elemen tumbuh');
     await tester.tap(find.text('Lanjut'));
     await _settle(tester);
 
@@ -125,6 +132,8 @@ void main() {
     await _settle(tester);
     for (var i = 0; i < 4; i++) {
       if (i == 2) {
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp('^Ngalir aja')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp('^Ngalir aja')));
         await tester.pump();
       }

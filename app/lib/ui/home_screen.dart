@@ -9,6 +9,7 @@ import '../domain/recurrence.dart';
 import '../domain/task.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
+import 'breathe.dart';
 import 'celebration.dart';
 import 'tabs.dart';
 import 'today.dart';
@@ -45,7 +46,13 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       final size = MediaQuery.sizeOf(context);
       CelebrationLayer.of(context).burst(Offset(size.width / 2, size.height / 3), big: true);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sesi fokus $min menit selesai. Istirahat sebentar, ya.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Sesi fokus $min menit selesai. Istirahat sebentar, ya.'),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(label: 'Jeda napas 2 menit', onPressed: () => openBreathing(context)),
+        ),
+      );
     };
   }
 

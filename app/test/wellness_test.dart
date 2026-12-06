@@ -6,7 +6,14 @@ import 'package:beres/domain/habit.dart';
 import 'package:beres/domain/recurrence.dart';
 import 'package:beres/domain/task.dart';
 import 'package:beres/domain/wellness.dart';
+import 'package:beres/theme/beres_theme.dart';
+import 'package:beres/ui/breathe.dart';
+import 'package:beres/ui/celebration.dart';
+import 'package:beres/ui/home_screen.dart';
+import 'package:beres/ui/wellness_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 final _day = DateTime(2026, 12, 5);
 var _n = 0;
@@ -38,6 +45,8 @@ Future<(BeresStore, Map<String, String>)> _store({DateTime? now, Map<String, Str
 }
 
 void main() {
+  setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
+  uiTests();
   group('beban', () {
     test('poin sesuai tabel spec', () {
       expect(taskLoad(_t(), _day), 1);
@@ -174,5 +183,117 @@ void main() {
     for (final t in open) {
       expect(s.byId(t.id)!.dueDate, before[t.id]);
     }
+  });
+}
+
+Widget _app(Widget child, {bool still = true}) => MediaQuery(
+  data: MediaQueryData(size: const Size(360, 740), disableAnimations: still),
+  child: MaterialApp(
+    theme: buildTheme(BeresThemeId.kalem),
+    home: CelebrationLayer(child: child),
+  ),
+);
+
+void uiTests() {
+  test('fase napas: tarik 4, tahan 2, hembus 6', () {
+    expect(breathAt(0).$1, 0);
+    expect(breathAt(3.9).$1, 0);
+    expect(breathAt(4.5).$1, 1);
+    expect(breathAt(6.2).$1, 2);
+    expect(breathAt(12.1).$1, 0);
+    expect(breathAt(2).$2, 2);
+    expect(breathAt(5).$3, 1);
+  });
+
+  testWidgets('hari berat + mood berat: tawaran geser, lalu Urungkan', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final (s, _) = await _store();
+    for (var i = 0; i < 8; i++) {
+      s.addQuick('Tugas tambahan $i');
+    }
+    s.setMood(s.today, 1);
+    expect(s.todayLevel, LoadLevel.padat);
+    final offer = s.heavyDayOffer;
+    expect(offer, isNotEmpty);
+    await tester.pumpWidget(_app(HomeScreen(store: s)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hari ini berat.'), findsOneWidget);
+    expect(find.text('Beban Padat'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Geser ke besok'));
+    await tester.pumpAndSettle();
+    expect(s.byId(offer.first.id)!.dueDate, DateTime(2026, 12, 6));
+    expect(find.textContaining('Hari ini berat.'), findsNothing);
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(s.byId(offer.first.id)!.dueDate, DateTime(2026, 12, 5));
+    expect(find.textContaining('Hari ini berat.'), findsNothing, reason: 'sudah dijawab, tidak ditawarkan lagi hari ini');
+    await tester.scrollUntilVisible(find.text('Napas 2 menit'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Napas 2 menit'), findsOneWidget, reason: 'mood berat memunculkan saran napas');
+    await tester.pumpAndSettle();
+    tester.view.reset();
+  });
+
+  testWidgets('kartu badan: makan, air, tidur dengan satu ketukan', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final (s, _) = await _store();
+    await tester.pumpWidget(_app(HomeScreen(store: s)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    final scroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Tidur semalam (jam)'), 300, scrollable: scroll);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Makan siang'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^Tambah segelas air')));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel(RegExp('^Tambah segelas air')));
+    await tester.tap(find.bySemanticsLabel('7 jam'));
+    await tester.pumpAndSettle();
+    final b = s.bodyOn(s.today);
+    expect(b.meals, [false, true, false]);
+    expect(b.water, 2);
+    expect(b.sleep, 7);
+    expect(find.text('2/8'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kurangi segelas'));
+    await tester.pumpAndSettle();
+    expect(s.bodyOn(s.today).water, 1);
+    await tester.pumpAndSettle();
+    tester.view.reset();
+  });
+
+  testWidgets('jeda napas: fase berganti, bisa berhenti kapan saja', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (c) => Scaffold(
+            body: TextButton(onPressed: () => openBreathing(c), child: const Text('buka')),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Tarik napas'), findsOneWidget);
+    expect(find.text('Putaran 1 dari 10'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Tahan'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Hembuskan'), findsOneWidget);
+    await tester.tap(find.text('Cukup dulu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('buka'), findsOneWidget);
+    expect(find.text('Cukup dulu'), findsNothing);
+  });
+
+  testWidgets('Pola kamu: kalimat jujur saat datanya belum cukup', (tester) async {
+    final (s, _) = await _store();
+    await tester.pumpWidget(_app(Scaffold(body: PatternsCard(store: s))));
+    expect(find.textContaining('polanya muncul di sini'), findsOneWidget);
   });
 }

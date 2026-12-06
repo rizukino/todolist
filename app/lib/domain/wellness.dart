@@ -139,8 +139,9 @@ List<MoodPattern> findPatterns({
   final out = <MoodPattern>[];
 
   final busy = _moodGap(days, moods, (d) => loadOn(d) > 7, (d) => loadOn(d) <= 7);
-  if (busy != null && busy <= -.8)
+  if (busy != null && busy <= -.8) {
     out.add(MoodPattern('beban', 'Di hari padat, mood-mu rata-rata ${_num(-busy)} lebih rendah. Sisakan jeda di hari seperti itu.'));
+  }
 
   final recent = focus.where((f) => !dateOnly(f.end).isBefore(days.last)).toList();
   if (recent.length >= 5) {

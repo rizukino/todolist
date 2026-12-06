@@ -6,6 +6,7 @@ import '../data/store.dart';
 import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
 import '../domain/task.dart';
+import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
@@ -13,6 +14,7 @@ import 'home_screen.dart';
 import 'streak_ui.dart';
 import 'swipe.dart';
 import 'task_detail_screen.dart';
+import 'wellness_ui.dart';
 import 'widgets.dart';
 
 /// Wajah mood 1 (paling berat) sampai 5 (paling baik).
@@ -54,6 +56,15 @@ class TodayView extends StatelessWidget {
             WeekStrip(store: store, selected: d, onSelect: (v) => day.value = v),
             const SizedBox(height: 16),
             ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: () => onGo(2)),
+            _Appear(
+              child: isToday && store.heavyDayOffer.isNotEmpty
+                  ? Padding(
+                      key: const ValueKey('berat'),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: HeavyDayCard(store: store, tasks: store.heavyDayOffer),
+                    )
+                  : null,
+            ),
             const SizedBox(height: 22),
             if (tasks.isEmpty)
               Padding(
@@ -66,6 +77,18 @@ class TodayView extends StatelessWidget {
             else
               TaskTimeline(store: store, tasks: tasks),
             if (!d.isAfter(today)) ...[const SizedBox(height: 22), MoodCard(store: store, day: d)],
+            if (isToday)
+              _Appear(
+                child: switch (store.nudgeNow()) {
+                  final n? => Padding(
+                    key: ValueKey(n),
+                    padding: const EdgeInsets.only(top: 12),
+                    child: NudgeCard(store: store, nudge: n),
+                  ),
+                  null => null,
+                },
+              ),
+            if (!d.isAfter(today)) ...[const SizedBox(height: 12), BodyCard(store: store, day: d)],
             const SizedBox(height: 12),
             QuoteCard(text: copy.quoteFor(d)),
           ],
@@ -73,6 +96,25 @@ class TodayView extends StatelessWidget {
       },
     );
   }
+}
+
+/// Kartu yang muncul atau hilang: tumbuh dan memudar, langsung kalau gerakan dikurangi.
+class _Appear extends StatelessWidget {
+  const _Appear({this.child});
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: context.motion(Motion.slide),
+    switchInCurve: Motion.emphasized,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (c, a) => SizeTransition(
+      sizeFactor: a,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(opacity: a, child: c),
+    ),
+    child: child ?? const SizedBox(key: ValueKey('kosong'), width: double.infinity),
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -464,6 +506,10 @@ class ScenePlanCard extends StatelessWidget {
                           Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
                           const SizedBox(height: 2),
                           Text(summary, style: TextStyle(color: k.muted, fontSize: 13, height: 1.35)),
+                          if (tasks.any((t) => !t.done)) ...[
+                            const SizedBox(height: 6),
+                            LoadTag(level: isToday ? store.todayLevel : loadLevel(dayLoad(tasks, day))),
+                          ],
                         ],
                       ),
                     ),

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
 import '../domain/recurrence.dart';
+import '../domain/wellness.dart';
 import '../platform/image_saver.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
@@ -27,6 +28,7 @@ class RecapData {
       cups = s.focus.where((f) => !dateOnly(f.end).isBefore(s.last7.first)).length,
       focusMinutes = s.last7.fold(0, (a, d) => a + s.focusMinutesOn(d)),
       streak = s.streak.count,
+      body = [for (final d in s.last7) s.body[d]],
       name = s.userName.trim().split(RegExp(r'\s+')).first;
 
   final List<DateTime> days;
@@ -34,6 +36,19 @@ class RecapData {
   final List<int?> moods;
   final int cups, focusMinutes, streak;
   final String name;
+
+  /// Catatan badan tiap hari (null kalau kosong).
+  final List<BodyDay?> body;
+
+  Iterable<BodyDay> get _logged => body.whereType<BodyDay>();
+  double? get avgWater => _avg([
+    for (final b in _logged)
+      if (b.water > 0) b.water,
+  ]);
+  double? get avgSleep => _avg([for (final b in _logged) ?b.sleep]);
+  int get regularMeals => _logged.where((b) => b.mealCount == 3).length;
+  bool get hasBody => _logged.isNotEmpty;
+  static double? _avg(List<int> x) => x.isEmpty ? null : x.reduce((a, b) => a + b) / x.length;
 
   int get totalDone => done.fold(0, (a, b) => a + b);
   int get bestIndex => done.indexOf(done.reduce(max));
@@ -93,7 +108,7 @@ class RecapScreen extends StatefulWidget {
 }
 
 class _RecapScreenState extends State<RecapScreen> with SingleTickerProviderStateMixin {
-  static const _pages = 5;
+  static const _pages = 6;
   static const _perPage = Duration(seconds: 6);
   late final _clock = AnimationController(vsync: this, duration: _perPage)..addStatusListener(_onTick);
   late final RecapData _d = RecapData(widget.store);
@@ -247,6 +262,7 @@ class _RecapScreenState extends State<RecapScreen> with SingleTickerProviderStat
                               1 => _Tasks(d: _d),
                               2 => _Moods(d: _d),
                               3 => _Focus(d: _d),
+                              4 => _Body(d: _d),
                               _ => _Closing(d: _d, shareKey: _shareKey, saving: _saving, onSave: _save),
                             },
                           ),
@@ -495,6 +511,51 @@ class _Focus extends StatelessWidget {
               : 'Diseduh dari $time fokus. Setiap sesi yang selesai jadi satu cangkir.',
           style: TextStyle(fontSize: 17, height: 1.45, color: k.ink),
         ),
+      ],
+    );
+  }
+}
+
+String _dec(double v) => v.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '').replaceAll('.', ',');
+
+class _Body extends StatelessWidget {
+  const _Body({required this.d});
+  final RecapData d;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    Widget stat(String n, String label, IconData icon) => Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 26, color: k.isDark ? k.primary : k.strong),
+          const SizedBox(width: 14),
+          Text(n, style: k.display.copyWith(fontSize: 40, height: 1, color: k.ink)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label, style: TextStyle(fontSize: 16, height: 1.3, color: k.ink)),
+          ),
+        ],
+      ),
+    );
+    return _Page(
+      children: [
+        Text('Badan seminggu', style: k.display.copyWith(fontSize: 44, height: 1.05, color: k.ink)),
+        const SizedBox(height: 28),
+        if (!d.hasBody)
+          Text(
+            'Belum ada catatan makan, air, atau tidur minggu ini. Satu ketukan di Hari ini sudah cukup untuk mulai.',
+            style: TextStyle(fontSize: 17, height: 1.45, color: k.ink),
+          )
+        else ...[
+          stat(d.avgWater == null ? '-' : _dec(d.avgWater!), 'gelas air sehari', Icons.water_drop_outlined),
+          stat('${d.regularMeals}', 'hari makan tiga kali', Icons.restaurant_rounded),
+          stat(d.avgSleep == null ? '-' : _dec(d.avgSleep!), 'jam tidur semalam, rata-rata', Icons.bedtime_outlined),
+          const SizedBox(height: 4),
+          Text('Dari hari yang kamu catat saja.', style: TextStyle(color: k.muted, fontSize: 14)),
+        ],
       ],
     );
   }

@@ -18,6 +18,7 @@ import 'tea.dart';
 import 'widget_preview.dart';
 import 'home_screen.dart';
 import 'today.dart';
+import 'wellness_ui.dart';
 import 'widgets.dart';
 
 TextStyle _title(BeresTokens k) => k.display.copyWith(color: k.ink, height: 1.08);
@@ -1111,6 +1112,8 @@ class MeView extends StatelessWidget {
         TeaShelf(store: store),
         const SizedBox(height: 10),
         MoodWeekCard(store: store),
+        const SizedBox(height: 10),
+        PatternsCard(store: store),
         const SizedBox(height: 20),
         const SectionLabel('List'),
         ListsCard(store: store),
