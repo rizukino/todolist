@@ -33,10 +33,13 @@ Color _textStrong(BeresTokens k) => k.isDark ? k.primary : k.strong;
 /// Tab Hari ini: sapaan, baris minggu, pemandangan + rencana, garis waktu tugas, mood, kutipan.
 /// [day] = tanggal yang sedang dilihat (bawaan hari ini); tambah cepat ikut tanggal ini.
 class TodayView extends StatelessWidget {
-  const TodayView({super.key, required this.store, required this.day, required this.onGo});
+  const TodayView({super.key, required this.store, required this.day, required this.onGo, this.onWrite});
   final BeresStore store;
   final ValueNotifier<DateTime> day;
   final ValueChanged<int> onGo;
+
+  /// Fokus ke kolom tulis di bawah; satu-satunya cara menambah tugas.
+  final VoidCallback? onWrite;
 
   @override
   Widget build(BuildContext context) {
@@ -57,15 +60,6 @@ class TodayView extends StatelessWidget {
             const SizedBox(height: 16),
             ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: () => onGo(2)),
             _Appear(
-              child: isToday && store.starterAreas.isNotEmpty
-                  ? Padding(
-                      key: const ValueKey('mulai'),
-                      padding: const EdgeInsets.only(top: 12),
-                      child: StarterCard(store: store),
-                    )
-                  : null,
-            ),
-            _Appear(
               child: isToday && store.heavyDayOffer.isNotEmpty
                   ? Padding(
                       key: const ValueKey('berat'),
@@ -75,16 +69,7 @@ class TodayView extends StatelessWidget {
                   : null,
             ),
             const SizedBox(height: 22),
-            if (tasks.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  isToday ? copy.emptyToday : 'Belum ada rencana di hari ini. Tulis di kolom bawah untuk menambah.',
-                  style: TextStyle(color: k.muted, height: 1.45),
-                ),
-              )
-            else
-              TaskTimeline(store: store, tasks: tasks),
+            if (tasks.isEmpty) _WriteInvite(isToday: isToday, day: d, onWrite: onWrite) else TaskTimeline(store: store, tasks: tasks),
             if (!d.isAfter(today)) ...[const SizedBox(height: 22), MoodCard(store: store, day: d)],
             if (isToday)
               _Appear(
@@ -103,6 +88,57 @@ class TodayView extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Daftar kosong: satu ajakan menulis. Diketuk, kursor pindah ke kolom tulis di bawah.
+class _WriteInvite extends StatelessWidget {
+  const _WriteInvite({required this.isToday, required this.day, this.onWrite});
+  final bool isToday;
+  final DateTime day;
+  final VoidCallback? onWrite;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
+    final question = isToday
+        ? 'Apa yang mau kamu beresin hari ini?'
+        : 'Ada rencana untuk ${hariNama[day.weekday - 1]}, ${day.day} ${bulanNama[day.month - 1]}?';
+    return Semantics(
+      button: true,
+      label: '$question Tulis $noun',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onWrite,
+        borderRadius: BorderRadius.circular(k.tileRadius),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                question,
+                style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 30 : 25, height: 1.12, color: k.ink),
+              ),
+              const SizedBox(height: 8),
+              Text('Ketik di kolom bawah. Satu baris jadi satu $noun.', style: TextStyle(color: k.muted, fontSize: 14, height: 1.45)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(Icons.south_rounded, size: 18, color: _textStrong(k)),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Tulis $noun',
+                    style: TextStyle(color: _textStrong(k), fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

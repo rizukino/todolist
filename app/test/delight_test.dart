@@ -9,6 +9,7 @@ import 'package:beres/ui/home_screen.dart';
 import 'package:beres/ui/recap.dart';
 import 'package:beres/ui/swipe.dart';
 import 'package:beres/ui/tabs.dart';
+import 'package:beres/ui/task_detail_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -219,7 +220,7 @@ void hapusTests() {
     tester.view.reset();
   });
 
-  testWidgets('saran tugas pertama: ketuk untuk menambah, tutup untuk membuang', (tester) async {
+  testWidgets('Hari ini kosong mengajak menulis; Enter menambah tugas dan kolom tetap siap', (tester) async {
     tester.view.physicalSize = const Size(720, 1480);
     tester.view.devicePixelRatio = 2;
     final s = await _store();
@@ -228,16 +229,76 @@ void hapusTests() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
     expect(s.todayTasks, isEmpty);
-    expect(find.text('Mau mulai dari sini?'), findsOneWidget);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    expect(find.text('Apa yang mau kamu beresin hari ini?'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tulis tugas'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Tambahkan Catat 3 ide konten'));
+    await tester.tap(find.text('Tulis tugas'));
     await tester.pumpAndSettle();
-    expect(s.todayTasks.single.title, 'Catat 3 ide konten');
-    await tester.tap(find.byTooltip('Tutup saran'));
+    final field = find.byWidgetPredicate((w) => w is EditableText && w.focusNode.hasFocus);
+    expect(field, findsOneWidget);
+    await tester.enterText(field, 'Beli bekal anak');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Mau mulai dari sini?'), findsNothing);
-    expect(s.todayTasks.length, 1);
+    expect(s.todayTasks.single.title, 'Beli bekal anak');
+    expect(find.byWidgetPredicate((w) => w is EditableText && w.focusNode.hasFocus), findsOneWidget);
+    tester.view.reset();
+  });
+
+  testWidgets('detail tugas: langkah tersembunyi, Jadikan tugas sendiri, Simpan menutup', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final s = await _store();
+    s.applyProfile(areas: {'kerja'});
+    final t = s.addQuick('Siapkan pagi');
+    await tester.pumpWidget(
+      _wrap(
+        Builder(
+          builder: (c) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(c).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TaskDetailScreen(store: s, taskId: t.id),
+                ),
+              ),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Langkah'), findsNothing);
+    expect(find.text('Simpan'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Hapus tugas'),
+      200,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+    );
+    expect(find.text('Hapus tugas'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tambah langkah'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Tambah langkah'), 'Anter anak sekolah');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Tambah langkah'), 'Beli bekal');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(s.byId(t.id)!.subtasks.map((x) => x.title), ['Anter anak sekolah', 'Beli bekal']);
+    expect(find.byWidgetPredicate((w) => w is EditableText && w.focusNode.hasFocus), findsOneWidget);
+    expect(find.text('Tersimpan'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pilihan langkah').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jadikan tugas sendiri'));
+    await tester.pumpAndSettle();
+    expect(s.byId(t.id)!.subtasks.single.title, 'Beli bekal');
+    expect(s.todayTasks.map((x) => x.title), containsAll(['Siapkan pagi', 'Anter anak sekolah']));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('buka'), findsOneWidget);
     tester.view.reset();
   });
 }

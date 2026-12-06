@@ -61,7 +61,6 @@ Future<void> main() async {
       bodyJson: await read('body_v1'),
       dismissJson: await read('dismiss_v1'),
       stepsJson: await read('steps_v1'),
-      starterJson: await read('starter_v1'),
     );
   runApp(BeresApp(store: store));
   await store.load();

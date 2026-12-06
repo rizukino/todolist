@@ -71,16 +71,8 @@ class _RepeatScreenState extends State<RepeatScreen> {
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         title: const Text('Ulangi & ingatkan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        actions: [
-          TextButton(
-            onPressed: rule.isValid ? _saveAndClose : null,
-            child: Text(
-              'Simpan',
-              style: TextStyle(fontWeight: FontWeight.w700, color: rule.isValid ? (k.isDark ? k.primary : k.strong) : k.muted),
-            ),
-          ),
-        ],
       ),
+      bottomNavigationBar: BottomAction(label: 'Simpan', onPressed: rule.isValid ? _saveAndClose : null),
       body: CenteredBody(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),

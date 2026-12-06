@@ -109,10 +109,10 @@ List<Task> sortForToday(Iterable<Task> tasks, DateTime today) {
   return list;
 }
 
-/// Isi daftar di dalam task: barang kalau belanja, kegiatan untuk yang lain.
+/// Isi daftar di dalam task: barang kalau belanja, langkah untuk yang lain.
 ({String list, String item}) itemWords(Task t) => RegExp(r'belanja|beli|pasar|grocer', caseSensitive: false).hasMatch(t.title)
     ? (list: 'Daftar belanja', item: 'barang')
-    : (list: 'Daftar kegiatan', item: 'kegiatan');
+    : (list: 'Langkah', item: 'langkah');
 
 bool isShopping(Task t) => itemWords(t).item == 'barang';
 

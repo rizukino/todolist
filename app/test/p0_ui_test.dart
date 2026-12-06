@@ -49,7 +49,19 @@ void main() {
     final titleField = find.byType(TextField).first;
     await tester.enterText(titleField, 'Judul baru sebelum dihapus');
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byTooltip('Hapus task'));
+    await tester.scrollUntilVisible(
+      find.text('Hapus tugas'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.descendant(of: find.byType(TaskDetailScreen), matching: find.byType(ListView)),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.ensureVisible(find.text('Hapus tugas'));
+    await tester.pump();
+    await tester.tap(find.text('Hapus tugas'));
     await tester.pumpAndSettle();
     // Lewati sisa jendela 600ms untuk memastikan timer/dispose tidak menulis balik.
     await tester.pump(const Duration(milliseconds: 700));

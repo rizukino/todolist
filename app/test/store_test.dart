@@ -80,7 +80,7 @@ void main() {
     final belanja = store.todayTasks.firstWhere((t) => t.title == 'Belanja mingguan');
     expect(itemWords(belanja).list, 'Daftar belanja');
     expect(belanja.subtasks, hasLength(6));
-    expect(itemWords(store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim'))).item, 'kegiatan');
+    expect(itemWords(store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim'))).item, 'langkah');
   });
 
   test('lewat tenggat dihitung dalam hari', () {

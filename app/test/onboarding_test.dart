@@ -98,25 +98,18 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(store.onboarded, isTrue);
     expect(saved['onboarded'], 'true');
-    // Tugas contoh dibuang; tugas pertama hanya jadi saran, tidak ada yang masuk daftar tanpa diketuk.
+    // Tugas contoh dibuang dan tidak ada saran: Hari ini mulai kosong, pengguna menulis sendiri.
     expect(store.todayTasks, isEmpty);
-    expect(store.starterAreas, ['kuliah', 'selfcare']);
-    expect(saved['starter_v1'], '["kuliah","selfcare"]');
-    store.addStarter('kuliah');
-    expect(store.todayTasks.single.title, 'Cek tenggat tugas kuliah minggu ini');
-    expect(store.starterAreas, ['selfcare']);
-    store.dismissStarter();
-    expect(store.starterAreas, isEmpty);
+    expect(saved.containsKey('starter_v1'), isFalse);
     expect(saved['profile_v1'], contains('rush'));
     expect(store.moods.keys, [store.today]); // tanpa mood contoh
     tester.view.reset();
   });
 
-  testWidgets('Lewati langsung ke hasil tanpa menambah tugas', (tester) async {
+  testWidgets('Lewati langsung ke hasil, Hari ini kosong', (tester) async {
     tester.view.physicalSize = const Size(360 * 2, 740 * 2);
     tester.view.devicePixelRatio = 2;
     final store = await _store({});
-    final before = store.todayTasks.length;
     await tester.pumpWidget(_app(store));
     await _settle(tester);
     await tester.tap(find.text('Lewati'));
@@ -126,7 +119,7 @@ void main() {
     await tester.tap(find.text('Masuk ke Beres'));
     await tester.pump(const Duration(seconds: 2));
     expect(store.onboarded, isTrue);
-    expect(store.todayTasks.length, before);
+    expect(store.todayTasks, isEmpty);
     tester.view.reset();
   });
 

@@ -74,6 +74,8 @@ class _HomeScreenState extends State<HomeScreen> {
     // Di Hari ini, tugas baru masuk ke tanggal yang sedang dilihat di baris minggu.
     widget.store.addQuick(v, day: _tab == 0 ? _day.value : null);
     _add.clear();
+    // Kolom tetap terbuka supaya bisa langsung menulis tugas berikutnya.
+    _addFocus.requestFocus();
   }
 
   void _go(int i) => setState(() {
@@ -117,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: KeyedSubtree(
                           key: ValueKey(_tab),
                           child: switch (_tab) {
-                            0 => TodayView(store: store, day: _day, onGo: _go),
+                            0 => TodayView(store: store, day: _day, onGo: _go, onWrite: _addFocus.requestFocus),
                             1 => CalendarView(store: store),
                             2 => FocusView(store: store, timer: _timer),
                             3 => HabitsView(store: store),

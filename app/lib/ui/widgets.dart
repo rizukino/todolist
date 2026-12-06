@@ -399,3 +399,50 @@ class CenteredBody extends StatelessWidget {
     ),
   );
 }
+
+/// Aksi utama layar penuh: tombol lebar di bawah, di jangkauan jempol.
+/// Pasang sebagai `bottomNavigationBar`: snackbar muncul di atasnya, dan jarak keyboard di sini
+/// membuat tombol ikut naik tepat di atas keyboard. Menggantikan tombol kecil di kanan atas.
+class BottomAction extends StatelessWidget {
+  const BottomAction({super.key, required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final button = FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: k.strong,
+        foregroundColor: k.onStrong,
+        disabledBackgroundColor: k.line,
+        disabledForegroundColor: k.muted,
+        minimumSize: const Size.fromHeight(54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+      ),
+      child: Text(label),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: k.bg,
+          border: Border(top: BorderSide(color: k.line)),
+        ),
+        child: SafeArea(
+          top: false,
+          // heightFactor 1: di slot bawah Scaffold, Align biasa memanjang setinggi layar.
+          child: Align(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: CenteredBody.maxWidth),
+              child: Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 12), child: button),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

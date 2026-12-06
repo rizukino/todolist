@@ -413,7 +413,7 @@ class _AreasStep extends StatelessWidget {
     final palette = [for (final id in BeresThemeId.values) BeresTokens.forId(id)];
     return _StepScroll(
       children: [
-        const _Question('Lagi sibuk ngurusin apa aja?', 'Pilih sampai tiga. Beres kasih saran tugas pertama dari sini.'),
+        const _Question('Lagi sibuk ngurusin apa aja?', 'Pilih sampai tiga. Pemandanganmu ikut tumbuh dari sini.'),
         const SizedBox(height: 26),
         Wrap(
           spacing: 10,

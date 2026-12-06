@@ -13,7 +13,8 @@ import 'celebration.dart';
 import 'repeat_screen.dart';
 import 'widgets.dart';
 
-/// Semua isi satu task: jadwal, pengingat, pengulangan, list, prioritas, daftar belanja/kegiatan, catatan.
+/// Satu tugas: judul, lalu baris-baris tenang (tanggal, pengingat, ulangi, prioritas, list, catatan).
+/// Langkah tersembunyi di balik "Tambah langkah". Semua perubahan tersimpan sendiri; Simpan menutup layar.
 class TaskDetailScreen extends StatefulWidget {
   const TaskDetailScreen({super.key, required this.store, required this.taskId});
   final BeresStore store;
@@ -32,6 +33,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   /// Ketikan di judul dan catatan disimpan setelah jeda singkat, bukan setiap huruf.
   Timer? _typing;
   bool _deleted = false;
+
+  /// Kolom langkah terbuka (langkah disembunyikan sampai diminta).
+  bool _stepOpen = false;
+  final _stepFocus = FocusNode();
+
+  /// Tanda "Tersimpan" sebentar setelah setiap simpan.
+  bool _savedFlash = false;
+  Timer? _flash;
 
   @override
   void initState() {
@@ -63,9 +72,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     } else {
       _typing?.cancel();
     }
+    _flash?.cancel();
     _title.dispose();
     _notes.dispose();
     _step.dispose();
+    _stepFocus.dispose();
     super.dispose();
   }
 
@@ -78,7 +89,47 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       ..title = _title.text.trim().isEmpty ? t.title : _title.text.trim()
       ..notes = _notes.text;
     widget.store.save(t);
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _flash?.cancel();
+    setState(() => _savedFlash = true);
+    _flash = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _savedFlash = false);
+    });
+  }
+
+  void _done() {
+    _save();
+    Navigator.pop(context);
+  }
+
+  void _addStep(Task t, String v) {
+    if (v.trim().isEmpty) return;
+    final (name, price) = isShopping(t) ? splitPrice(v) : (v.trim(), null);
+    t.subtasks.add(Subtask(id: newId(), title: name, price: price));
+    _step.clear();
+    _save();
+    _stepFocus.requestFocus();
+  }
+
+  void _promote(Task t, Subtask s) {
+    final messenger = ScaffoldMessenger.of(context);
+    final n = widget.store.promoteStep(t, s);
+    setState(() {});
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('"${n.title}" jadi ${BeresTokens.of(context).voice == BeresThemeId.tangguh ? 'misi' : 'tugas'} sendiri'),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: () {
+              widget.store.delete(n.id);
+              t.subtasks.add(s);
+              widget.store.save(t);
+            },
+          ),
+        ),
+      );
   }
 
   Future<void> _pickDate(Task t) async {
@@ -169,16 +220,41 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final when = t.dueDate == null
         ? 'Tanpa tanggal'
         : '${dateOnly(t.dueDate!) == widget.store.today ? 'Hari ini' : formatTanggal(t.dueDate!)}${t.dueMinutes == null ? '' : ', ${formatJam(t.dueMinutes!)}'}';
+    final ink = k.isDark ? k.primary : k.strong;
+    final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
+    final words = itemWords(t);
+    final shopping = isShopping(t);
+    final showSteps = t.subtasks.isNotEmpty || _stepOpen;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: k.bg,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'Tutup', onPressed: () => Navigator.pop(context)),
-        actions: [IconButton(icon: const Icon(Icons.delete_outline_rounded), tooltip: 'Hapus task', onPressed: _delete)],
+        centerTitle: true,
+        title: AnimatedOpacity(
+          opacity: _savedFlash ? 1 : 0,
+          duration: context.motion(Motion.fast),
+          child: Semantics(
+            liveRegion: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check_rounded, size: 16, color: k.muted),
+                const SizedBox(width: 4),
+                Text(
+                  'Tersimpan',
+                  style: TextStyle(fontSize: 13, color: k.muted, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+        // Simpan ada di bawah (jangkauan jempol), bukan di sini.
       ),
+      bottomNavigationBar: BottomAction(label: 'Simpan', onPressed: _done),
       body: CenteredBody(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(8, 0, 16, 32),
+          padding: const EdgeInsets.fromLTRB(8, 4, 16, 24),
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,165 +273,198 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     controller: _title,
                     maxLines: null,
                     inputFormatters: [LengthLimitingTextInputFormatter(500)],
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, height: 1.25, decoration: t.done ? TextDecoration.lineThrough : null),
-                    decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.only(top: 9)),
+                    textCapitalization: TextCapitalization.sentences,
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25, decoration: t.done ? TextDecoration.lineThrough : null),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.only(top: 9),
+                      hintText: 'Nama $noun',
+                      hintStyle: TextStyle(color: k.muted),
+                    ),
                     onChanged: (_) => _saveSoon(),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 8),
-                  BeresCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        _Prop(icon: Icons.calendar_today_outlined, label: 'Tanggal', value: when, onTap: () => _pickDate(t), first: true),
-                        _Prop(
-                          icon: Icons.notifications_none_rounded,
-                          label: 'Pengingat',
-                          value: describeReminders(t.reminders, capital: true),
-                          onTap: () => _openRepeat(t),
-                        ),
-                        _Prop(icon: Icons.repeat_rounded, label: 'Ulangi', value: t.repeat.describe(), onTap: () => _openRepeat(t)),
-                        _Prop(
-                          icon: Icons.format_list_bulleted_rounded,
-                          label: 'List',
-                          valueWidget: ListDot(
-                            color: k.listColor(list.color),
-                            name: list.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                          ),
-                          onTap: () => _pickList(t),
-                        ),
-                      ],
+                  _Prop(icon: Icons.calendar_today_outlined, label: 'Kapan', value: when, onTap: () => _pickDate(t), first: true),
+                  _Prop(
+                    icon: Icons.notifications_none_rounded,
+                    label: 'Pengingat',
+                    value: describeReminders(t.reminders, capital: true),
+                    onTap: () => _openRepeat(t),
+                  ),
+                  _Prop(icon: Icons.repeat_rounded, label: 'Ulangi', value: t.repeat.describe(), onTap: () => _openRepeat(t)),
+                  _Prop(
+                    icon: Icons.folder_open_rounded,
+                    label: 'List',
+                    valueWidget: ListDot(
+                      color: k.listColor(list.color),
+                      name: list.name,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                     ),
+                    onTap: () => _pickList(t),
                   ),
-                  const SizedBox(height: 18),
-                  const SectionLabel('Prioritas'),
-                  Segmented<Priority>(
-                    values: Priority.values,
-                    labels: const ['Rendah', 'Sedang', 'Tinggi'],
-                    selected: t.priority,
-                    onChanged: (p) {
-                      t.priority = p;
-                      _save();
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  SectionLabel(itemWords(t).list, trailing: t.subtasks.isEmpty ? null : '${t.stepsDone} dari ${t.subtasks.length}'),
-                  BeresCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final (i, s) in t.subtasks.indexed)
-                          Container(
-                            decoration: BoxDecoration(
-                              border: i == 0 ? null : Border(top: BorderSide(color: k.line)),
-                            ),
-                            child: Row(
-                              children: [
-                                BeresCheck(
-                                  size: 20,
-                                  value: s.done,
-                                  label: s.title,
-                                  onChanged: (pos) {
-                                    s.done = !s.done;
-                                    if (s.done) CelebrationLayer.of(context).burst(pos, small: true);
-                                    _save();
-                                  },
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    s.title,
-                                    style: TextStyle(fontSize: 14, color: s.done ? k.muted : k.ink, decoration: s.done ? TextDecoration.lineThrough : null),
-                                  ),
-                                ),
-                                if (isShopping(t))
-                                  TextButton(
-                                    onPressed: () => _askAmount(context, s.title, s.price, (v) {
-                                      s.price = v;
-                                      _save();
-                                    }),
-                                    style: TextButton.styleFrom(foregroundColor: s.price == null ? k.muted : k.ink, minimumSize: const Size(44, 40)),
-                                    child: Text(
-                                      s.price == null ? '+ harga' : rupiah(s.price!),
-                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
-                                    ),
-                                  ),
-                                IconButton(
-                                  icon: Icon(Icons.close_rounded, size: 18, color: k.muted),
-                                  tooltip: 'Hapus ${itemWords(t).item}',
-                                  onPressed: () {
-                                    t.subtasks.remove(s);
-                                    _save();
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        Container(
-                          decoration: BoxDecoration(
-                            border: t.subtasks.isEmpty ? null : Border(top: BorderSide(color: k.line)),
-                          ),
-                          padding: const EdgeInsets.only(left: 12, right: 12),
-                          child: Row(
-                            children: [
-                              Icon(Icons.add_rounded, size: 20, color: k.muted),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                  controller: _step,
-                                  inputFormatters: [LengthLimitingTextInputFormatter(300)],
-                                  style: const TextStyle(fontSize: 14),
-                                  decoration: InputDecoration(
-                                    border: InputBorder.none,
-                                    hintText: isShopping(t) ? 'Tambah barang, misal: Gula 1 kg 18rb' : 'Tambah ${itemWords(t).item}',
-                                    hintStyle: TextStyle(color: k.muted),
-                                  ),
-                                  onSubmitted: (v) {
-                                    if (v.trim().isEmpty) return;
-                                    final (name, price) = isShopping(t) ? splitPrice(v) : (v.trim(), null);
-                                    t.subtasks.add(Subtask(id: newId(), title: name, price: price));
-                                    _step.clear();
-                                    _save();
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isShopping(t))
-                    _ShoppingTotal(
-                      task: t,
-                      onBudget: () => _askAmount(context, 'Budget belanja', t.budget, (v) {
-                        t.budget = v;
+                  _Row(
+                    icon: Icons.flag_outlined,
+                    label: 'Prioritas',
+                    child: Segmented<Priority>(
+                      values: Priority.values,
+                      labels: const ['Rendah', 'Sedang', 'Tinggi'],
+                      selected: t.priority,
+                      onChanged: (p) {
+                        t.priority = p;
                         _save();
-                      }),
+                      },
                     ),
-                  const SizedBox(height: 18),
-                  const SectionLabel('Catatan'),
-                  BeresCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  _Row(
+                    icon: Icons.notes_rounded,
+                    label: 'Catatan',
+                    top: true,
                     child: TextField(
                       controller: _notes,
                       maxLines: null,
-                      minLines: 2,
                       inputFormatters: [LengthLimitingTextInputFormatter(10000)],
+                      textCapitalization: TextCapitalization.sentences,
                       style: const TextStyle(fontSize: 14, height: 1.45),
                       decoration: InputDecoration(
+                        isDense: true,
                         border: InputBorder.none,
-                        hintText: 'Tulis catatan',
+                        contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                        hintText: 'Tambah catatan',
                         hintStyle: TextStyle(color: k.muted),
                       ),
                       onChanged: (_) => _saveSoon(),
+                    ),
+                  ),
+                  if (!showSteps)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          setState(() => _stepOpen = true);
+                          WidgetsBinding.instance.addPostFrameCallback((_) => _stepFocus.requestFocus());
+                        },
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: Text(shopping ? 'Tambah barang' : 'Tambah langkah'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: ink,
+                          minimumSize: const Size(44, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    const SizedBox(height: 18),
+                    SectionLabel(words.list, trailing: t.subtasks.isEmpty ? null : '${t.stepsDone} dari ${t.subtasks.length}'),
+                    for (final s in t.subtasks)
+                      Row(
+                        key: ObjectKey(s),
+                        children: [
+                          BeresCheck(
+                            size: 20,
+                            value: s.done,
+                            label: s.title,
+                            onChanged: (pos) {
+                              s.done = !s.done;
+                              if (s.done) CelebrationLayer.of(context).burst(pos, small: true);
+                              _save();
+                            },
+                          ),
+                          Expanded(
+                            child: Text(
+                              s.title,
+                              style: TextStyle(fontSize: 14.5, color: s.done ? k.muted : k.ink, decoration: s.done ? TextDecoration.lineThrough : null),
+                            ),
+                          ),
+                          if (shopping)
+                            TextButton(
+                              onPressed: () => _askAmount(context, s.title, s.price, (v) {
+                                s.price = v;
+                                _save();
+                              }),
+                              style: TextButton.styleFrom(foregroundColor: s.price == null ? k.muted : k.ink, minimumSize: const Size(44, 40)),
+                              child: Text(
+                                s.price == null ? '+ harga' : rupiah(s.price!),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                              ),
+                            ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Pilihan ${words.item}',
+                            icon: Icon(Icons.more_horiz_rounded, size: 20, color: k.muted),
+                            color: k.surface,
+                            onSelected: (v) {
+                              if (v == 'tugas') {
+                                _promote(t, s);
+                              } else {
+                                t.subtasks.remove(s);
+                                _save();
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (!shopping) PopupMenuItem(value: 'tugas', child: Text('Jadikan $noun sendiri')),
+                              PopupMenuItem(value: 'hapus', child: Text('Hapus ${words.item}')),
+                            ],
+                          ),
+                        ],
+                      ),
+                    Row(
+                      // Kunci tetap: baris tulis bergeser saat langkah bertambah, kolomnya jangan dibuat ulang (fokus hilang).
+                      key: const ValueKey('step-input'),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Icon(Icons.add_rounded, size: 20, color: k.muted),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _step,
+                            focusNode: _stepFocus,
+                            inputFormatters: [LengthLimitingTextInputFormatter(300)],
+                            textCapitalization: TextCapitalization.sentences,
+                            style: const TextStyle(fontSize: 14.5),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: shopping ? 'Tambah barang, misal: Gula 1 kg 18rb' : 'Tambah langkah',
+                              hintStyle: TextStyle(color: k.muted),
+                            ),
+                            textInputAction: TextInputAction.next,
+                            // Tetap di kolom: Enter menambah, lalu langsung tulis langkah berikutnya.
+                            onEditingComplete: () {},
+                            onSubmitted: (v) => _addStep(t, v),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (shopping)
+                      _ShoppingTotal(
+                        task: t,
+                        onBudget: () => _askAmount(context, 'Budget belanja', t.budget, (v) {
+                          t.budget = v;
+                          _save();
+                        }),
+                      ),
+                  ],
+                  const SizedBox(height: 28),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _delete,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      label: Text('Hapus $noun'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: k.late,
+                        minimumSize: const Size(44, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
                     ),
                   ),
                 ],
@@ -391,25 +500,51 @@ class _Prop extends StatelessWidget {
     final k = BeresTokens.of(context);
     return InkWell(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          border: first ? null : Border(top: BorderSide(color: k.line)),
-        ),
+      borderRadius: BorderRadius.circular(k.tileRadius * .6),
+      child: _Row(
+        icon: icon,
+        label: label,
         child: Row(
           children: [
-            Icon(icon, size: 20, color: k.muted),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 78,
-              child: Text(label, style: TextStyle(fontSize: 14, color: k.muted)),
-            ),
             Expanded(
               child: valueWidget ?? Text(value!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             ),
             Icon(Icons.chevron_right_rounded, size: 20, color: k.muted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Satu baris detail: ikon, label pendek, isinya. Dipisah garis tipis, tanpa kartu.
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.label, required this.child, this.top = false});
+  final IconData icon;
+  final String label;
+  final Widget child;
+  final bool top;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: k.line)),
+      ),
+      child: Row(
+        crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 20, color: k.muted),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 80,
+            child: Text(label, style: TextStyle(fontSize: 14, color: k.muted)),
+          ),
+          Expanded(child: child),
+        ],
       ),
     );
   }
