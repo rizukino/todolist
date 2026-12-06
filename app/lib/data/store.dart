@@ -21,9 +21,9 @@ class BeresStore extends ChangeNotifier {
 
   BeresThemeId theme = BeresThemeId.mekar;
 
-  /// Gender user, disimpan sebagai tema padanannya (Mekar = perempuan, Tangguh = laki-laki,
-  /// Kalem = nggak mau sebut). Menentukan gaya bahasa; tema hanya mengubah tampilan.
-  BeresThemeId gender = BeresThemeId.mekar;
+  /// Gaya bahasa (Hangat/Lugas/Tenang), disimpan sebagai tema padanannya di kunci 'gender'
+  /// (nama lama, dipertahankan supaya pilihan yang sudah tersimpan terbawa). Tema hanya mengubah tampilan.
+  BeresThemeId voice = BeresThemeId.mekar;
   bool onboarded = false;
   String userName = '';
   bool loaded = false;
@@ -73,17 +73,17 @@ class BeresStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setGender(BeresThemeId g) {
-    gender = g;
-    persist?.call('gender', g.name);
+  void setVoice(BeresThemeId v) {
+    voice = v;
+    persist?.call('gender', v.name);
     notifyListeners();
   }
 
-  /// Onboarding: memilih gender sekaligus memasang tema padanannya.
-  void chooseGender(BeresThemeId g) {
-    theme = g;
-    persist?.call('theme', g.name);
-    setGender(g);
+  /// Onboarding: memilih tema sekaligus gaya bahasa padanannya (bisa diganti terpisah di Saya).
+  void chooseTheme(BeresThemeId t) {
+    theme = t;
+    persist?.call('theme', t.name);
+    setVoice(t);
   }
 
   void finishOnboarding() {

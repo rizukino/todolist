@@ -44,13 +44,15 @@ void main() {
     final now = DateTime(2026, 12, 5, 16);
     final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
     await store.load();
-    await tester.pumpWidget(MediaQuery(
-      data: const MediaQueryData(size: Size(800, 600), disableAnimations: true),
-      child: MaterialApp(
-        theme: buildTheme(BeresThemeId.mekar),
-        home: CelebrationLayer(child: HomeScreen(store: store)),
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600), disableAnimations: true),
+        child: MaterialApp(
+          theme: buildTheme(BeresThemeId.mekar),
+          home: CelebrationLayer(child: HomeScreen(store: store)),
+        ),
       ),
-    ));
+    );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
     final oldX = tester.getTopLeft(find.text('Selamat Sore')).dx;

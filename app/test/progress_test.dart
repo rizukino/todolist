@@ -17,12 +17,12 @@ Future<void> _show(WidgetTester tester, BeresThemeId theme, BeresThemeId voice) 
 }
 
 void main() {
-  testWidgets('tampilan Mekar dengan gaya bahasa laki-laki tetap menyebut jumlahnya', (tester) async {
+  testWidgets('tema Sakura dengan gaya bahasa Lugas tetap menyebut jumlahnya', (tester) async {
     await _show(tester, BeresThemeId.mekar, BeresThemeId.tangguh);
     expect(find.text('1 dari 5 misi tuntas'), findsOneWidget);
   });
 
-  testWidgets('tampilan Tangguh tidak mengulang angka yang sudah ditulis besar', (tester) async {
+  testWidgets('tema Midnight tidak mengulang angka yang sudah ditulis besar', (tester) async {
     await _show(tester, BeresThemeId.tangguh, BeresThemeId.mekar);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('dari 5 beres. Pelan-pelan, yang penting jalan.'), findsOneWidget);

@@ -9,6 +9,7 @@ import '../domain/habit.dart';
 import '../domain/holidays.dart';
 import '../domain/recurrence.dart';
 import '../theme/beres_theme.dart';
+import '../theme/copy.dart';
 import 'celebration.dart';
 import 'home_screen.dart';
 import 'widgets.dart';
@@ -909,11 +910,11 @@ class MeView extends StatelessWidget {
               ),
               Divider(height: 1, color: k.line),
               ListTile(
-                leading: Icon(Icons.wc_rounded, color: k.muted),
-                title: const Text('Gender', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('Menentukan gaya bahasa', style: TextStyle(fontSize: 12, color: k.muted)),
-                trailing: Text(store.gender.gender, style: TextStyle(color: k.muted)),
-                onTap: () => _pickGender(context, store),
+                leading: Icon(Icons.chat_bubble_outline_rounded, color: k.muted),
+                title: const Text('Gaya bahasa', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('Cara aplikasi menyapamu', style: TextStyle(fontSize: 12, color: k.muted)),
+                trailing: Text(store.voice.voiceLabel, style: TextStyle(color: k.muted)),
+                onTap: () => _pickVoice(context, store),
               ),
               Divider(height: 1, color: k.line),
               Padding(
@@ -944,8 +945,8 @@ class MeView extends StatelessWidget {
   }
 }
 
-/// Ganti gender (gaya bahasa) tanpa mengubah tema.
-Future<void> _pickGender(BuildContext context, BeresStore store) => showModalBottomSheet<void>(
+/// Ganti gaya bahasa tanpa mengubah tema.
+Future<void> _pickVoice(BuildContext context, BeresStore store) => showModalBottomSheet<void>(
   context: context,
   backgroundColor: BeresTokens.of(context).surface,
   showDragHandle: true,
@@ -960,21 +961,22 @@ Future<void> _pickGender(BuildContext context, BeresStore store) => showModalBot
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text('Gender', style: k.display.copyWith(fontSize: 24, color: k.ink)),
+              child: Text('Gaya bahasa', style: k.display.copyWith(fontSize: 24, color: k.ink)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Mengubah gaya bahasa aplikasi. Tema tetap seperti sekarang.', style: TextStyle(color: k.muted)),
+              child: Text('Mengubah cara aplikasi menyapamu. Tema tetap seperti sekarang.', style: TextStyle(color: k.muted)),
             ),
             for (final g in BeresThemeId.values)
               Semantics(
                 inMutuallyExclusiveGroup: true,
-                checked: store.gender == g,
+                checked: store.voice == g,
                 child: ListTile(
-                  title: Text(g.gender, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: store.gender == g ? Icon(Icons.check_rounded, color: k.isDark ? k.primary : k.strong) : null,
+                  title: Text(g.voiceLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('"${BeresCopy.of(g).late(1)}"', style: TextStyle(fontSize: 12, color: k.muted)),
+                  trailing: store.voice == g ? Icon(Icons.check_rounded, color: k.isDark ? k.primary : k.strong) : null,
                   onTap: () {
-                    store.setGender(g);
+                    store.setVoice(g);
                     Navigator.pop(ctx);
                   },
                 ),

@@ -45,8 +45,8 @@ Future<void> main() async {
   final theme = themes[await read('theme')] ?? BeresThemeId.mekar;
   store
     ..theme = theme
-    // Sebelum ada setelan gender, gender sama dengan tema yang dipilih saat onboarding.
-    ..gender = themes[await read('gender')] ?? theme
+    // Sebelum ada setelan gaya bahasa, gaya bahasa sama dengan tema yang dipilih saat onboarding.
+    ..voice = themes[await read('gender')] ?? theme
     ..onboarded = await read('onboarded') == 'true'
     ..userName = await read('name') ?? ''
     ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'));
@@ -64,7 +64,7 @@ class BeresApp extends StatelessWidget {
     builder: (context, _) => MaterialApp(
       title: 'Beres',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(store.theme, voice: store.gender),
+      theme: buildTheme(store.theme, voice: store.voice),
       themeAnimationDuration: systemReducesMotion ? Duration.zero : const Duration(milliseconds: 500),
       builder: (context, child) => CelebrationLayer(child: child!),
       // Ganti layar ala Ritme HR: isi baru muncul dengan fade + sedikit membesar, yang lama memudar cepat.

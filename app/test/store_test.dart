@@ -124,13 +124,13 @@ void main() {
     expect(store.habits[1].id, h.id);
   });
 
-  test('gender menentukan gaya bahasa; tema hanya tampilan', () {
+  test('gaya bahasa dipilih terpisah dari tema; tema hanya tampilan', () {
     final saved = <String, String>{};
-    final s = BeresStore(InMemoryRepository(), persist: (k, v) => saved[k] = v)..chooseGender(BeresThemeId.mekar);
+    final s = BeresStore(InMemoryRepository(), persist: (k, v) => saved[k] = v)..chooseTheme(BeresThemeId.mekar);
     s.setTheme(BeresThemeId.tangguh);
-    expect(s.gender, BeresThemeId.mekar);
+    expect(s.voice, BeresThemeId.mekar);
     expect(saved, containsPair('gender', 'mekar'));
-    final k = buildTheme(s.theme, voice: s.gender).extension<BeresTokens>()!;
+    final k = buildTheme(s.theme, voice: s.voice).extension<BeresTokens>()!;
     expect(k.id, BeresThemeId.tangguh);
     expect(BeresCopy.of(k.voice).addHint, 'Tambah sesuatu buat hari ini');
   });

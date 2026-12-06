@@ -51,13 +51,18 @@ class _PushTransitions extends PageTransitionsBuilder {
 
 /// Tiga tema Beres. Nilainya mengikuti DESIGN.md.
 enum BeresThemeId {
-  mekar('Mekar', 'Perempuan'),
-  tangguh('Tangguh', 'Laki-laki'),
-  kalem('Kalem', 'Nggak mau sebut');
+  mekar('Sakura', 'Pink lembut dan kelopak bunga', 'Hangat'),
+  tangguh('Midnight', 'Biru malam dengan aksen oranye', 'Lugas'),
+  kalem('Matcha', 'Hijau teh dan krem yang tenang', 'Tenang');
 
-  const BeresThemeId(this.label, this.gender);
+  const BeresThemeId(this.label, this.blurb, this.voiceLabel);
+
+  /// Nama tema yang dilihat user. Id enum (mekar/tangguh/kalem) tetap supaya pilihan tersimpan tidak hilang.
   final String label;
-  final String gender;
+  final String blurb;
+
+  /// Nama gaya bahasa padanan tema ini (dipakai di setelan Gaya bahasa).
+  final String voiceLabel;
 }
 
 /// Paket token satu tema. Semua widget membaca warna, bentuk, dan huruf dari sini.
@@ -85,7 +90,7 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
 
   final BeresThemeId id;
 
-  /// Gaya bahasa (misi/tugas, kalimat penyemangat). Mengikuti gender user, bukan tema.
+  /// Gaya bahasa (misi/tugas, kalimat penyemangat). Dipilih user terpisah dari tema.
   final BeresThemeId voice;
   final Color bg, surface, ink, muted, primary, strong, onStrong, accent, tertiary, line, late;
 
@@ -219,7 +224,7 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
   }
 }
 
-/// [voice] = gaya bahasa dari gender user; tanpa itu ikut tema.
+/// [voice] = gaya bahasa pilihan user; tanpa itu ikut tema.
 ThemeData buildTheme(BeresThemeId id, {BeresThemeId? voice}) {
   final k = BeresTokens.forId(id).copyWith(voice: voice);
   final base = ThemeData(

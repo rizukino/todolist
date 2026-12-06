@@ -6,7 +6,7 @@ import 'package:flutter/scheduler.dart';
 import '../theme/beres_theme.dart';
 
 /// Lapisan selebrasi di atas seluruh aplikasi:
-/// Mekar = glitter (+ hujan glitter), Tangguh = percikan las (+ gelombang kejut), Kalem = daun melayang.
+/// Sakura = glitter (+ hujan glitter), Midnight = percikan las (+ gelombang kejut), Matcha = daun melayang.
 class CelebrationLayer extends StatefulWidget {
   const CelebrationLayer({super.key, required this.child});
   final Widget child;

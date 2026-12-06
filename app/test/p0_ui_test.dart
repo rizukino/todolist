@@ -75,7 +75,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(BeresThemeId.mekar),
-        home: Scaffold(body: FocusView(store: store, timer: timer)),
+        home: Scaffold(
+          body: FocusView(store: store, timer: timer),
+        ),
       ),
     );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
@@ -125,7 +127,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(BeresThemeId.mekar),
-        home: CelebrationLayer(child: ListTasksScreen(store: store, list: inbox)),
+        home: CelebrationLayer(
+          child: ListTasksScreen(store: store, list: inbox),
+        ),
       ),
     );
     await tester.pumpAndSettle();

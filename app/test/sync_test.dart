@@ -109,10 +109,7 @@ void main() {
 
     final local = LocalRepository(prefs);
     await local.load();
-    await Future.wait([
-      local.upsert(Task(id: 'x', listId: 'inbox', title: 'Awal')),
-      local.upsert(Task(id: 'x', listId: 'inbox', title: 'Akhir')),
-    ]);
+    await Future.wait([local.upsert(Task(id: 'x', listId: 'inbox', title: 'Awal')), local.upsert(Task(id: 'x', listId: 'inbox', title: 'Akhir'))]);
     final (_, reloaded) = await LocalRepository(prefs).load();
     expect(reloaded.firstWhere((t) => t.id == 'x').title, 'Akhir');
   });

@@ -55,9 +55,7 @@ void main() {
     final (_, currentSeed) = await InMemoryRepository().load();
     Map<String, dynamic> toLegacyV3(Task t) {
       final m = taskToJson(t)..remove('budget');
-      m['steps'] = [
-        for (final s in (m['steps'] as List)) Map<String, dynamic>.from(s as Map)..remove('price'),
-      ];
+      m['steps'] = [for (final s in (m['steps'] as List)) Map<String, dynamic>.from(s as Map)..remove('price')];
       return m;
     }
 
@@ -85,7 +83,13 @@ void main() {
     final good = taskToJson(Task(id: 'ok-1', listId: 'inbox', title: 'Aman'))
       ..['priority'] = 99
       ..['reminders'] = ['min30', 'enum_masa_depan'];
-    await prefs.setString('tasks_v1', jsonEncode([good, {'rusak': 123}]));
+    await prefs.setString(
+      'tasks_v1',
+      jsonEncode([
+        good,
+        {'rusak': 123},
+      ]),
+    );
     await prefs.setString('seed_snapshot', '{bukan-json-list');
     await prefs.setString('seed_v', '3');
 

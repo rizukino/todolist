@@ -22,7 +22,7 @@ To-do list yang terasa personal sejak menit pertama, dan isinya lebih dari sekad
 
 ## Positioning
 
-User memilih gender saat onboarding, dan pilihan itu menentukan tema awal: Mekar (perempuan), Tangguh (laki-laki), atau Kalem (tidak mau menyebut). Tema bisa diganti kapan saja. Tema mengubah warna, huruf, bentuk, gambar progres, dan selebrasi, bukan cuma warna aksen. Gaya bahasa mengikuti gender, bukan tema: user yang memilih tampilan Tangguh tetap disapa dengan gaya bahasa gendernya. Gender bisa diubah sendiri di Saya.
+User memilih tema saat onboarding: Sakura (pink), Midnight (biru malam dengan aksen oranye), atau Matcha (hijau teh dan krem). Tidak ada pertanyaan gender. Tema bisa diganti kapan saja, dan mengubah warna, huruf, bentuk, gambar progres, dan selebrasi, bukan cuma warna aksen. Gaya bahasa (Hangat, Lugas, Tenang) awalnya ikut tema yang dipilih, lalu bisa diganti sendiri di Saya tanpa mengubah tema. Di kode dan DESIGN.md, ketiga tema masih bernama mekar, tangguh, dan kalem.
 
 ## Operating Context
 
@@ -33,14 +33,14 @@ Dipakai sekilas berkali-kali sehari di HP: cek Hari Ini di pagi hari, tambah tas
 - MVP: lihat `docs/spec-mvp.md` (P0, P1, P2).
 - Mobile harus bisa offline. Pengingat dijadwalkan sebagai notifikasi lokal.
 - Wajib Sign in with Apple (karena ada login Google) dan hapus akun dari dalam aplikasi.
-- Gender hanya dipakai untuk memilih tema awal. Sebaiknya tidak disimpan.
+- Aplikasi tidak menanyakan atau menyimpan gender.
 - Belum diputuskan: nama final ("Beres" masih nama sementara), dukungan bahasa Inggris, dan monetisasi.
 
 ## Brand Commitments
 
 - Nama kerja: Beres.
-- Tiga tema: Mekar, Tangguh, Kalem. Arah visualnya sudah disetujui di `design/tema-hari-ini.html`.
-- Bahasa Indonesia yang akrab tapi dewasa. Gaya bahasa per gender ada di spec bagian 7 (contoh di sana ditulis per tema padanannya).
+- Tiga tema: Sakura, Midnight, Matcha (di kode: mekar, tangguh, kalem). Arah visualnya sudah disetujui di `design/tema-hari-ini.html`.
+- Bahasa Indonesia yang akrab tapi dewasa. Gaya bahasa Hangat, Lugas, dan Tenang ada di spec bagian 7 (ditulis per tema padanannya: Mekar, Tangguh, Kalem).
 - Task yang lewat tenggat tidak pernah "dimarahi".
 
 ## Evidence on Hand
@@ -56,7 +56,7 @@ Belum ada data pengguna, testimoni, atau angka nyata. Semua isi task di mockup a
 
 ## Accessibility & Inclusion
 
-- Pilihan "Nggak mau sebut" sama derajatnya dengan pilihan lain.
+- Ketiga tema sama derajatnya; tidak ada tema yang dianggap bawaan untuk jenis kelamin tertentu.
 - Tulisan tetap terbaca saat ukuran font sistem diperbesar sampai 200%.
 - Kontras teks minimal 4.5:1.
 - Animasi mengikuti setelan "kurangi gerakan".

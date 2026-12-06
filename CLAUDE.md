@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Beres: aplikasi to-do (Flutter, Android/iOS/web) dengan tema Mekar, Tangguh, dan Kalem. Lihat README.md, PRODUCT.md, dan DESIGN.md.
+Beres: aplikasi to-do (Flutter, Android/iOS/web) dengan tema Sakura, Midnight, dan Matcha (di kode: `mekar`, `tangguh`, `kalem`). Lihat README.md, PRODUCT.md, dan DESIGN.md.
 
 ## Efek slide (disetujui pemilik, pakai ini setiap kali diminta)
 
@@ -18,9 +18,9 @@ Contoh yang sudah jadi:
 - Tanggal kalender: `CalendarView` di `app/lib/ui/tabs.dart` (lingkaran tanggal terpilih meluncur).
 - Segmen pilihan (Prioritas, Tema, 15/25/50 menit): `Segmented` di `app/lib/ui/widgets.dart`.
 
-## Gender dan tema
+## Tema dan gaya bahasa
 
-Gaya bahasa (`BeresCopy`) mengikuti gender user (`store.gender`, dibaca lewat `BeresTokens.voice`), bukan tema. Tema hanya mengubah warna, huruf, bentuk, gambar progres, dan selebrasi. Teks yang dibangun dari `BeresCopy` harus tetap utuh di tampilan tema mana pun.
+Tidak ada pilihan gender. Gaya bahasa (`BeresCopy`: Hangat, Lugas, Tenang) disimpan sendiri di `store.voice` (kunci simpan `gender`, nama lama) dan dibaca lewat `BeresTokens.voice`, bukan dari tema. Tema hanya mengubah warna, huruf, bentuk, gambar progres, dan selebrasi. Teks yang dibangun dari `BeresCopy` harus tetap utuh di tampilan tema mana pun.
 
 ## Setiap perubahan harus terlihat di sidebar
 

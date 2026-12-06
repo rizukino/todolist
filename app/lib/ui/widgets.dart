@@ -75,7 +75,7 @@ class BeresCheck extends StatelessWidget {
   }
 }
 
-/// Gambar progres khas tema: kelopak (Mekar), bar misi (Tangguh), busur matahari (Kalem).
+/// Gambar progres khas tema: kelopak (Sakura), bar misi (Midnight), busur matahari (Matcha).
 class ProgressSignature extends StatelessWidget {
   const ProgressSignature({super.key, required this.done, required this.total});
   final int done, total;
@@ -89,7 +89,7 @@ class ProgressSignature extends StatelessWidget {
     final msg = Text(full, style: style);
     final all = total > 0 && done == total;
     if (k.id == BeresThemeId.tangguh) {
-      // Angka sudah ditulis besar di kiri, jadi jangan diulang di kalimat (gaya bahasa bisa dari gender lain).
+      // Angka sudah ditulis besar di kiri, jadi jangan diulang di kalimat (gaya bahasa bisa dari tema lain).
       final rest = Text(full.startsWith('$done ') ? full.substring('$done '.length) : full, style: style);
       return BeresCard(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),

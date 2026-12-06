@@ -6,7 +6,7 @@ import '../theme/copy.dart';
 import 'celebration.dart';
 import 'widgets.dart';
 
-/// Pilih gender -> tema awal. Seluruh aplikasi langsung berganti tema saat dipilih.
+/// Pilih tema awal (Sakura, Midnight, Matcha). Seluruh aplikasi langsung berganti tema saat dipilih.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.store});
   final BeresStore store;
@@ -41,19 +41,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Text('Beres', style: k.display.copyWith(fontSize: 20, color: k.isDark ? k.primary : k.strong)),
                     const SizedBox(height: 28),
                     Text(
-                      'Biar tampilannya pas buat kamu',
+                      'Pilih tema favoritmu',
                       style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 34 : 28, height: 1.1, color: k.ink),
                     ),
                     const SizedBox(height: 8),
-                    Text('Tema bisa diganti kapan aja di Saya, gaya bahasanya tetap.', style: TextStyle(color: k.muted, fontSize: 14)),
+                    Text('Tema dan gaya bahasa bisa diganti kapan aja di Saya.', style: TextStyle(color: k.muted, fontSize: 14)),
                     const SizedBox(height: 20),
                     for (final id in BeresThemeId.values) ...[
                       _Option(
                         id: id,
-                        selected: store.gender == id,
+                        selected: store.theme == id,
                         onTap: () {
                           CelebrationLayer.of(context).clear();
-                          store.chooseGender(id);
+                          store.chooseTheme(id);
                         },
                       ),
                       const SizedBox(height: 8),
@@ -185,8 +185,8 @@ class _Option extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(id.gender, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                      Text('Tema ${id.label}', style: TextStyle(fontSize: 12, color: k.muted)),
+                      Text(id.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                      Text(id.blurb, style: TextStyle(fontSize: 12, color: k.muted)),
                     ],
                   ),
                 ),
