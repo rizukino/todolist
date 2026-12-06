@@ -218,9 +218,25 @@ class _ComboBadge extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.id == BeresThemeId.tangguh ? k.controlRadius : 999)),
-              child: Text(
-                text,
-                style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 24 : 19, color: k.onStrong, height: 1.1),
+              // Angka memakai font display tema; kata-katanya memakai huruf isi.
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    for (final part in RegExp(r'\d+|\D+').allMatches(text).map((m) => m[0]!))
+                      TextSpan(
+                        text: part,
+                        style: RegExp(r'^\d+$').hasMatch(part)
+                            ? k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 24 : 21, color: k.onStrong, height: 1.1)
+                            : TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: k.onStrong,
+                                height: 1.1,
+                                fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                              ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -57,11 +57,15 @@ class RecapData {
   }
 }
 
-String _closing(BeresThemeId voice) => switch (voice) {
-  BeresThemeId.mekar => 'Kamu udah jalan sejauh ini. Bangga, deh!',
-  BeresThemeId.tangguh => 'Minggu tuntas. Siap misi berikutnya.',
-  BeresThemeId.kalem => 'Satu minggu lagi, dijalani pelan-pelan.',
-};
+String _closing(BeresThemeId voice, RecapData d) {
+  // Minggu yang kosong tidak dipuji, cukup ditemani.
+  final quiet = d.totalDone == 0 && d.cups == 0;
+  return switch (voice) {
+    BeresThemeId.mekar => quiet ? 'Minggu yang tenang. Minggu depan, satu langkah kecil.' : 'Kamu udah jalan sejauh ini. Bangga, deh!',
+    BeresThemeId.tangguh => quiet ? 'Minggu ini sepi misi. Mulai lagi Senin.' : 'Minggu tuntas. Siap misi berikutnya.',
+    BeresThemeId.kalem => quiet ? 'Minggu yang pelan. Tidak apa-apa.' : 'Satu minggu lagi, dijalani pelan-pelan.',
+  };
+}
 
 /// Buka recap 7 hari ala story.
 Future<void> openRecap(BuildContext context, BeresStore store) => Navigator.of(context).push(
@@ -441,7 +445,7 @@ class _Moods extends StatelessWidget {
                                 decoration: BoxDecoration(color: k.line, shape: BoxShape.circle),
                               ),
                             )
-                          : Icon(moodIcons[m - 1], size: 34, color: m >= 4 ? ink : k.muted, semanticLabel: copy.moods[m - 1]),
+                          : Icon(moodIcons[m - 1], size: 34, color: ink, semanticLabel: copy.moods[m - 1]),
                     ),
                     const SizedBox(height: 6),
                     Text(_inisial[d.days[i].weekday - 1], style: TextStyle(color: k.muted, fontSize: 12)),
@@ -508,7 +512,7 @@ class _Closing extends StatelessWidget {
     final k = BeresTokens.of(context);
     return _Page(
       children: [
-        Text(_closing(k.voice), style: k.display.copyWith(fontSize: 32, height: 1.1, color: k.onStrong)),
+        Text(_closing(k.voice, d), style: k.display.copyWith(fontSize: 32, height: 1.1, color: k.onStrong)),
         const SizedBox(height: 18),
         RepaintBoundary(
           key: shareKey,

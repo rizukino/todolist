@@ -10,6 +10,9 @@ import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.RemoteViews
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Widget layar utama. Isinya disiapkan aplikasi (lihat lib/platform/home_widget.dart) dan disimpan di sini. */
 class BeresWidget : AppWidgetProvider() {
@@ -22,9 +25,10 @@ class BeresWidget : AppWidgetProvider() {
         private const val SCENE = "widget_scene.png"
 
         /** Simpan isi baru lalu perbarui semua widget yang terpasang. */
-        fun save(context: Context, theme: String, title: String, lines: List<String>, ink: Int, muted: Int, png: ByteArray?) {
+        fun save(context: Context, date: String, theme: String, title: String, lines: List<String>, ink: Int, muted: Int, png: ByteArray?) {
             if (png != null) File(context.filesDir, SCENE).writeBytes(png)
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("date", date)
                 .putString("theme", theme)
                 .putString("title", title)
                 .putString("lines", lines.joinToString("\n"))
@@ -45,9 +49,12 @@ class BeresWidget : AppWidgetProvider() {
                 else -> R.drawable.widget_bg_mekar
             }
             v.setInt(R.id.widget_root, "setBackgroundResource", bg)
-            p.getString("title", null)?.let { v.setTextViewText(R.id.widget_title, it) }
+            // Isi kemarin tidak ditampilkan sebagai hari ini; ajak buka aplikasi supaya isinya diperbarui.
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val fresh = p.getString("date", null) == today
+            v.setTextViewText(R.id.widget_title, if (fresh) p.getString("title", "") else context.getString(R.string.widget_stale))
             if (p.contains("ink")) v.setTextColor(R.id.widget_title, p.getInt("ink", 0))
-            val lines = p.getString("lines", "")!!.split("\n").filter { it.isNotBlank() }
+            val lines = if (fresh) p.getString("lines", "")!!.split("\n").filter { it.isNotBlank() } else emptyList()
             val ids = intArrayOf(R.id.widget_line1, R.id.widget_line2, R.id.widget_line3)
             for ((i, id) in ids.withIndex()) {
                 val line = lines.getOrNull(i)
@@ -58,7 +65,8 @@ class BeresWidget : AppWidgetProvider() {
                 }
             }
             val scene = File(context.filesDir, SCENE)
-            if (scene.exists()) BitmapFactory.decodeFile(scene.path)?.let { v.setImageViewBitmap(R.id.widget_scene, it) }
+            v.setViewVisibility(R.id.widget_scene, if (fresh && scene.exists()) View.VISIBLE else View.GONE)
+            if (fresh && scene.exists()) BitmapFactory.decodeFile(scene.path)?.let { v.setImageViewBitmap(R.id.widget_scene, it) }
             val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
                 ?: Intent(context, MainActivity::class.java)
             v.setOnClickPendingIntent(

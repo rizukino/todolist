@@ -2,5 +2,6 @@
 <resources>
     <string name="widget_desc">Pemandangan hari ini dan tugas yang tersisa</string>
     <string name="widget_empty">Buka Beres untuk mulai</string>
+    <string name="widget_stale">Buka Beres untuk rencana hari ini</string>
     <string name="widget_scene_desc">Pemandangan hari ini</string>
 </resources>

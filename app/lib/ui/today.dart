@@ -636,7 +636,7 @@ class LandscapePainter extends CustomPainter {
       );
     }
 
-    if (mood == 5) _rays(c, sun, sunR, sunColor);
+    if (mood == 5 && !k.isDark) _rays(c, sun, sunR, sunColor);
     if (mood != null && mood! <= 3) _clouds(c, s, mood!);
     if (mood == 4 && !k.isDark) _birds(c, s);
     if (mood == 5 && k.isDark) _shootingStar(c, s);
@@ -731,7 +731,8 @@ class LandscapePainter extends CustomPainter {
     final rnd = Random(11);
     for (var i = 0; i < n; i++) {
       final cw = w * (.22 + rnd.nextDouble() * .12);
-      final speed = .6 + rnd.nextDouble() * .5;
+      // Putaran bulat per siklus supaya awan tidak meloncat saat siklus berulang.
+      final speed = 1.0 + rnd.nextInt(2);
       final x = _frac(rnd.nextDouble() + t * speed) * (w + cw * 2) - cw;
       final y = h * (.12 + rnd.nextDouble() * .26);
       final p = Paint()..color = color.withValues(alpha: k.isDark ? .92 : (mood <= 2 ? .95 : .85));
@@ -751,7 +752,7 @@ class LandscapePainter extends CustomPainter {
       ..color = (k.isDark ? const Color(0xFF9FB4D6) : const Color(0xFF6F7F9C)).withValues(alpha: .42);
     for (var i = 0; i < n; i++) {
       final x0 = rnd.nextDouble() * (w + 30);
-      final y = _frac(rnd.nextDouble() + t * (14 + rnd.nextDouble() * 4)) * (h + 20) - 10;
+      final y = _frac(rnd.nextDouble() + t * (36 + rnd.nextInt(10))) * (h + 20) - 10;
       final len = 7 + rnd.nextDouble() * 6;
       final x = x0 - y * .18;
       c.drawLine(Offset(x, y), Offset(x - len * .18, y + len), p);
@@ -783,8 +784,8 @@ class LandscapePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = ridges3(k).withValues(alpha: .7);
     for (final (i, b) in const [(.5, .2), (.56, .27), (.62, .17)].indexed) {
-      final x = w * _frac(b.$1 + t * .5), y = h * b.$2;
-      final flap = sin((t * 40 + i) * pi) * 2.4;
+      final x = w * _frac(b.$1 + t), y = h * b.$2;
+      final flap = sin((t * 100 + i) * pi) * 2.4;
       c.drawPath(
         Path()
           ..moveTo(x - 5, y - flap)
@@ -953,7 +954,7 @@ class LivingScene extends StatefulWidget {
 }
 
 class _LivingSceneState extends State<LivingScene> with SingleTickerProviderStateMixin {
-  late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 24));
+  late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 60));
 
   void _sync() {
     final still = MediaQuery.of(context).disableAnimations || widget.mood == null;

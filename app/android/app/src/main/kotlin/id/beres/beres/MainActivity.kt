@@ -111,6 +111,7 @@ class MainActivity : FlutterActivity() {
                 }
                 BeresWidget.save(
                     this,
+                    call.argument<String>("date") ?: "",
                     call.argument<String>("theme") ?: "mekar",
                     call.argument<String>("title") ?: "",
                     call.argument<List<String>>("lines") ?: emptyList(),

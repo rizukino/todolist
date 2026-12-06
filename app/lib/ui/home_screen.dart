@@ -288,9 +288,16 @@ class _RotatingHintState extends State<_RotatingHint> {
   Timer? _t;
 
   @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(seconds: 4), (_) => setState(() => _i = (_i + 1) % (_examples.length + 1)));
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Saat animasi dikurangi, petunjuknya tetap satu dan tidak berganti-ganti.
+    if (context.reduceMotion) {
+      _t?.cancel();
+      _t = null;
+      _i = 0;
+    } else {
+      _t ??= Timer.periodic(const Duration(seconds: 4), (_) => setState(() => _i = (_i + 1) % (_examples.length + 1)));
+    }
   }
 
   @override
