@@ -144,6 +144,9 @@ Rules:
 - The Shared Slide Rule. Pilihan (tab bar, baris minggu, kalender, mood, suara latar, segmen) ditandai satu bayangan yang meluncur (`Motion.slide` + `Motion.spring`); warna isi berganti dengan `Motion.fast`; semua durasi lewat `context.motion`.
 - The Drawn Scene Rule. Gambar di kartu rencana dilukis kode (`LandscapePainter`), bukan foto; matahari (bulan di Midnight) naik seiring tugas beres.
 - The Honest Mood Rule. Mood dicatat per hari (1 berat sampai 5 baik) dengan ikon wajah Material, bukan emoji; pengguna lama tidak diberi mood contoh; wawasan hanya tampil kalau ada pembandingnya.
+- The Living Scene Rule. Pemandangan adalah satu hal yang paling diingat: cuacanya ikut mood hari itu (1 hujan, 2 gerimis, 3 berawan, 4 cerah dengan burung, 5 bersinar; Midnight memakai bintang jatuh), dan setiap tugas beres menumbuhkan satu elemen tema (pohon sakura, rumah menyala, pagar teh), maksimal sepuluh, di kanan supaya tidak tertutup tombol. Gerakan cuaca berhenti saat animasi dikurangi.
+- The Rest Day Rule. Streak menghitung hari dengan tugas beres atau sesi fokus; satu hari bolong per pekan (Senin sampai Minggu) tidak memutus rentetan, dan hari ini yang belum aktif tidak pernah dianggap putus.
+- The Spill Not Fail Rule. Membatalkan sesi Fokus menumpahkan teh dengan kalimat yang menenangkan ("Seduh lagi kapan saja"), bukan pesan gagal.
 Don't:
 - Don't membuat satu tampilan default yang hanya diganti warna aksennya.
 - Don't memakai font display tema untuk isi, tombol, atau label.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">Pemandangan hari ini dan tugas yang tersisa</string>
+    <string name="widget_empty">Buka Beres untuk mulai</string>
+    <string name="widget_scene_desc">Pemandangan hari ini</string>
+</resources>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +26,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0, _prev = 0;
-  final _add = TextEditingController();
+  final _add = QuickAddController();
   final _addFocus = FocusNode();
   final _timer = FocusTimer();
   late final _day = ValueNotifier<DateTime>(widget.store.today);
@@ -80,7 +82,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final preview = _add.text.trim().isEmpty ? const <String>[] : parseQuick(_add.text, DateTime.now()).chips(store.today);
+        final preview = _add.text.trim().isEmpty ? const <(String, String)>[] : parseQuick(_add.text, DateTime.now()).chipItems(store.today);
+        _add.mark = k.isDark ? k.primary : k.strong;
         return Scaffold(
           body: SafeArea(
             bottom: false,
@@ -143,13 +146,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                             spacing: 6,
                                             runSpacing: 6,
                                             children: [
-                                              for (final c in preview)
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                                  decoration: BoxDecoration(color: k.line, borderRadius: BorderRadius.circular(k.controlRadius)),
-                                                  child: Text(
-                                                    c,
-                                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.ink),
+                                              for (final (kind, label) in preview)
+                                                TweenAnimationBuilder<double>(
+                                                  key: ValueKey(kind),
+                                                  tween: Tween(begin: 0, end: 1),
+                                                  duration: context.motion(Motion.fast),
+                                                  curve: Motion.spring,
+                                                  builder: (_, v, child) => Transform.scale(scale: .7 + .3 * v, child: child),
+                                                  child: Container(
+                                                    padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                                                    decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.controlRadius)),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(_chipIcon(kind), size: 14, color: k.onStrong),
+                                                        const SizedBox(width: 5),
+                                                        Text(
+                                                          label,
+                                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.onStrong),
+                                                        ),
+                                                      ],
+                                                    ),
                                                   ),
                                                 ),
                                             ],
@@ -191,8 +208,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                           textInputAction: TextInputAction.done,
                                           decoration: InputDecoration(
                                             border: InputBorder.none,
-                                            hintText: copy.addHint,
-                                            hintStyle: TextStyle(color: k.muted, fontSize: 14),
+                                            hint: _RotatingHint(
+                                              first: copy.addHint,
+                                              style: TextStyle(color: k.muted, fontSize: 14),
+                                            ),
                                           ),
                                           style: const TextStyle(fontSize: 14),
                                           onSubmitted: (_) => _submitQuick(),
@@ -215,6 +234,89 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+IconData _chipIcon(String kind) => switch (kind) {
+  'date' => Icons.event_rounded,
+  'time' => Icons.schedule_rounded,
+  'repeat' => Icons.repeat_rounded,
+  'priority' => Icons.flag_rounded,
+  _ => Icons.tag_rounded,
+};
+
+/// Kolom tambah cepat yang menandai bagian kalimat yang dikenali (tanggal, jam, ulangi, #list, !).
+class QuickAddController extends TextEditingController {
+  Color mark = Colors.black;
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    // Selama kata masih disusun keyboard, tampilkan apa adanya supaya garis bawah susunan tetap benar.
+    if (text.isEmpty || (withComposing && value.composing.isValid && !value.composing.isCollapsed)) {
+      return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+    }
+    final spans = parseQuick(text, DateTime.now()).spans;
+    if (spans.isEmpty) return TextSpan(style: style, text: text);
+    final hl = (style ?? const TextStyle()).copyWith(color: mark, fontWeight: FontWeight.w800, backgroundColor: mark.withValues(alpha: .1));
+    final out = <TextSpan>[];
+    var i = 0;
+    for (final (a, b) in spans) {
+      if (a < i || b > text.length) continue;
+      if (a > i) out.add(TextSpan(text: text.substring(i, a)));
+      out.add(TextSpan(text: text.substring(a, b), style: hl));
+      i = b;
+    }
+    if (i < text.length) out.add(TextSpan(text: text.substring(i)));
+    return TextSpan(style: style, children: out);
+  }
+}
+
+/// Petunjuk kolom yang bergantian menampilkan contoh kalimat yang bisa dibaca.
+class _RotatingHint extends StatefulWidget {
+  const _RotatingHint({required this.first, required this.style});
+  final String first;
+  final TextStyle style;
+
+  @override
+  State<_RotatingHint> createState() => _RotatingHintState();
+}
+
+class _RotatingHintState extends State<_RotatingHint> {
+  static const _examples = ['beli susu besok jam 7', 'bayar listrik tiap tgl 20 #rumah', 'kirim laporan jumat jam 3 sore !'];
+  int _i = 0;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 4), (_) => setState(() => _i = (_i + 1) % (_examples.length + 1)));
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _i == 0 ? widget.first : 'Coba: ${_examples[_i - 1]}';
+    return Semantics(
+      label: widget.first,
+      excludeSemantics: true,
+      child: AnimatedSwitcher(
+        duration: context.motion(Motion.fast),
+        transitionBuilder: (c, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a),
+            child: c,
+          ),
+        ),
+        layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+        child: Text(text, key: ValueKey(_i), style: widget.style, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
     );
   }
 }
@@ -518,7 +620,7 @@ class TaskTile extends StatelessWidget {
                 onChanged: (pos) {
                   final wasDone = t.done;
                   final allDone = store.toggleDone(t.id);
-                  if (!wasDone) CelebrationLayer.of(context).burst(pos, big: allDone);
+                  if (!wasDone) celebrateDone(context, pos, allDone: allDone);
                 },
               ),
               Expanded(

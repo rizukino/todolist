@@ -5,6 +5,7 @@ import 'dart:convert';
 import '../domain/habit.dart';
 import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
+import '../domain/streak.dart';
 import '../domain/task.dart';
 import '../theme/beres_theme.dart';
 import 'repository.dart';
@@ -246,6 +247,16 @@ class BeresStore extends ChangeNotifier {
   int doneOn(DateTime day) => _tasks.where((t) => t.completedAt != null && dateOnly(t.completedAt!) == dateOnly(day)).length;
 
   int focusMinutesOn(DateTime day) => focus.where((f) => dateOnly(f.end) == dateOnly(day)).fold(0, (a, f) => a + f.minutes);
+
+  /// Tanggal yang ada kegiatannya: tugas beres atau sesi fokus.
+  Set<DateTime> get activeDays => {
+    for (final t in _tasks)
+      if (t.completedAt != null) dateOnly(t.completedAt!),
+    for (final f in focus) dateOnly(f.end),
+  };
+
+  /// Hari beruntun, dengan satu hari libur per pekan.
+  Streak get streak => computeStreak(today, activeDays);
 
   /// 7 hari terakhir sampai hari ini, paling lama dulu.
   List<DateTime> get last7 => [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];

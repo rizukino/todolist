@@ -12,6 +12,10 @@ import '../audio/ambient.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
+import 'recap.dart';
+import 'streak_ui.dart';
+import 'tea.dart';
+import 'widget_preview.dart';
 import 'home_screen.dart';
 import 'today.dart';
 import 'widgets.dart';
@@ -367,6 +371,7 @@ class FocusTimer extends ChangeNotifier {
   }
 
   void start() {
+    spilled = false;
     _endsAt = DateTime.now().add(_pausedLeft ?? Duration(minutes: minutes));
     _pausedLeft = null;
     _tick?.cancel();
@@ -395,6 +400,19 @@ class FocusTimer extends ChangeNotifier {
     _tick?.cancel();
     ambient.stop();
     notifyListeners();
+  }
+
+  /// Batalkan tanpa mencatat: tehnya tumpah.
+  bool spilled = false;
+  int spillCount = 0;
+  double spillFrom = 0;
+
+  void cancel() {
+    // Sesi yang sempat jalan selalu meninggalkan sedikit teh untuk tumpah.
+    spilled = active;
+    spillFrom = active ? max(progress, .12) : 0;
+    spillCount++;
+    stop();
   }
 
   void _finish() {
@@ -451,55 +469,76 @@ class FocusView extends StatelessWidget {
             const SizedBox(height: 18),
             Center(
               child: SizedBox(
-                width: 260,
-                height: 260,
-                child: CustomPaint(
-                  painter: _RingPainter(progress: timer.active ? timer.progress : 0, track: k.line, fill: k.primary, head: k.accent),
-                  child: Padding(
-                    padding: const EdgeInsets.all(34),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            timer.label,
-                            style: k.display.copyWith(fontSize: 50, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                width: 240,
+                height: 196,
+                child: TeaCup(
+                  level: timer.active ? .06 + .94 * timer.progress : 0, // sesi berjalan langsung punya dasar teh tipis
+                  running: timer.running,
+                  spillCount: timer.spillCount,
+                  spillFrom: timer.spillFrom,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          timer.label,
+                          style: k.display.copyWith(fontSize: 50, height: 1.05, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            timer.running
+                                ? 'Teh sedang diseduh'
+                                : timer.paused
+                                ? 'Dijeda, tehnya menunggu'
+                                : timer.spilled
+                                ? 'Tehnya tumpah. Seduh lagi kapan saja.'
+                                : 'Cangkir siap diisi',
+                            style: TextStyle(color: k.muted, fontSize: 13),
                           ),
-                          Text(timer.running ? 'Sedang fokus' : (timer.paused ? 'Dijeda' : 'Siap mulai'), style: TextStyle(color: k.muted, fontSize: 13)),
-                          const SizedBox(height: 12),
-                          // Tombol besar di tengah cincin: mulai, jeda, lanjut.
-                          Semantics(
-                            button: true,
-                            label: timer.running ? 'Jeda' : (timer.paused ? 'Lanjut' : 'Mulai fokus'),
-                            excludeSemantics: true,
-                            child: Material(
-                              color: k.strong,
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: timer.running ? timer.pause : timer.start,
-                                child: SizedBox(
-                                  width: 64,
-                                  height: 64,
-                                  child: AnimatedSwitcher(
-                                    duration: context.motion(Motion.fast),
-                                    transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                                    child: Icon(
-                                      timer.running ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                      key: ValueKey(timer.running),
-                                      size: 34,
-                                      color: k.onStrong,
-                                    ),
-                                  ),
-                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 22),
+                    // Tombol besar: mulai, jeda, lanjut.
+                    Semantics(
+                      button: true,
+                      label: timer.running ? 'Jeda' : (timer.paused ? 'Lanjut' : 'Mulai fokus'),
+                      excludeSemantics: true,
+                      child: Material(
+                        color: k.strong,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: timer.running ? timer.pause : timer.start,
+                          child: SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: AnimatedSwitcher(
+                              duration: context.motion(Motion.fast),
+                              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                              child: Icon(
+                                timer.running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                key: ValueKey(timer.running),
+                                size: 34,
+                                color: k.onStrong,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -580,7 +619,7 @@ class FocusView extends StatelessWidget {
               ),
               Center(
                 child: TextButton(
-                  onPressed: timer.stop,
+                  onPressed: timer.cancel,
                   style: TextButton.styleFrom(foregroundColor: k.muted, minimumSize: const Size(44, 44)),
                   child: const Text('Batalkan tanpa mencatat', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
@@ -596,7 +635,7 @@ class FocusView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   child: Row(
                     children: [
-                      Icon(Icons.timer_rounded, size: 18, color: k.isDark ? k.primary : k.strong),
+                      Icon(Icons.emoji_food_beverage_outlined, size: 18, color: k.isDark ? k.primary : k.strong),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(f.taskTitle ?? 'Sesi fokus', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -690,30 +729,6 @@ class _SoundPicker extends StatelessWidget {
       },
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter({required this.progress, required this.track, required this.fill, required this.head});
-  final double progress;
-  final Color track, fill, head;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final r = s.width / 2 - 8, cen = s.center(Offset.zero);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round;
-    c.drawCircle(cen, r, p..color = track);
-    if (progress > 0) {
-      c.drawArc(Rect.fromCircle(center: cen, radius: r), -pi / 2, 2 * pi * progress, false, p..color = fill);
-      final a = -pi / 2 + 2 * pi * progress;
-      c.drawCircle(Offset(cen.dx + r * cos(a), cen.dy + r * sin(a)), 8, Paint()..color = head);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter o) => o.progress != progress || o.fill != fill || o.track != track;
 }
 
 // ======================================================================
@@ -1019,7 +1034,6 @@ class MeView extends StatelessWidget {
     final week = store.last7;
     final doneWeek = week.fold(0, (a, d) => a + store.doneOn(d));
     final focusWeek = week.fold(0, (a, d) => a + store.focusMinutesOn(d));
-    final best = store.habits.fold(0, (a, h) => max(a, h.streak(store.today)));
     final counts = [for (final d in week) store.doneOn(d)];
     final top = max(1, counts.fold(0, max));
     return ListView(
@@ -1032,13 +1046,15 @@ class MeView extends StatelessWidget {
         const SizedBox(height: 4),
         Text('Ringkasan 7 hari terakhir', style: TextStyle(color: k.muted)),
         const SizedBox(height: 14),
+        RecapBanner(store: store),
+        const SizedBox(height: 10),
         Row(
           children: [
             _Stat('$doneWeek', 'tugas beres'),
             const SizedBox(width: 8),
             _Stat(focusWeek >= 60 ? '${(focusWeek / 60).toStringAsFixed(1).replaceAll('.', ',')} j' : '$focusWeek m', 'waktu fokus'),
             const SizedBox(width: 8),
-            _Stat('$best', 'hari beruntun terbaik'),
+            _Stat('${store.streak.count}', 'hari beruntun'),
           ],
         ),
         const SizedBox(height: 10),
@@ -1090,10 +1106,17 @@ class MeView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        StreakCard(store: store),
+        const SizedBox(height: 10),
+        TeaShelf(store: store),
+        const SizedBox(height: 10),
         MoodWeekCard(store: store),
         const SizedBox(height: 20),
         const SectionLabel('List'),
         ListsCard(store: store),
+        const SizedBox(height: 20),
+        const SectionLabel('Widget layar utama'),
+        HomeWidgetPreview(store: store),
         const SizedBox(height: 20),
         const SectionLabel('Pengaturan'),
         BeresCard(

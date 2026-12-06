@@ -270,3 +270,30 @@ Empat pertanyaan di kanvas netral yang bukan milik tema mana pun: latar #FFFFFF,
 - Tipe: tiga baris besar dengan bayangan tinta yang meluncur (aturan efek slide).
 - Mood: lima wajah dengan lingkaran tinta yang meluncur.
 - Hasil: satu-satunya momen "wah". Layar berpindah ke tema yang disarankan, nama tema tampil besar dengan huruf display tema itu, pemandangan `LandscapePainter` tampil di PageView dengan matahari (bulan di Midnight) terbit, dan `Segmented` tiga tema untuk berpindah. Gaya bahasa tetap mengikuti tipe, tema hanya mengubah tampilan.
+
+
+## Pemandangan hidup, combo, dan streak
+
+- `LivingScene` (lib/ui/today.dart) membungkus `LandscapePainter` dengan `mood`, `grown` (jumlah tugas beres, beranimasi saat bertambah dengan `Curves.easeOutBack`), dan `t` (putaran 24 detik untuk awan, hujan, burung, sinar). Pemandangan dipotong ke kotaknya sendiri.
+- Geser baris ke kanan (lib/ui/swipe.dart): ambang `min(140, lebar × 0,38)`, getar `selectionClick` saat melewati ambang, `mediumImpact` saat dilepas. Latar yang terbuka memakai `strong` dengan ikon centang; baris yang sudah beres memakai `line` dengan ikon batal.
+- Combo (lib/ui/celebration.dart): centang dalam 45 detik dari centang sebelumnya menambah hitungan. Mulai 2 muncul tanda di kanan baris dengan font display tema di atas `strong`; mulai 3 ada getar sedang dan letupan kedua. Teks: Sakura "3 beruntun!", Midnight "Combo x3", Matcha "3 berturut-turut".
+- Streak (lib/ui/streak_ui.dart): chip di bawah sapaan, terisi `strong` kalau hari ini sudah aktif, bergaris kalau belum ("N hari, lanjutkan hari ini"). Kartu di Saya: angka display, 14 titik hari (aktif, libur dengan ikon bulan, kosong), dan aturan hari libur.
+
+## Fokus: cangkir teh
+
+- `TeaCup` (lib/ui/tea.dart) menggantikan cincin. Isi mulai dari dasar tipis (6%) lalu naik mengikuti progres; uap naik selama sesi berjalan. Warna seduhan: Sakura teh sakura, Midnight teh hitam, Matcha matcha.
+- Batal tanpa mencatat memutar animasi tumpah 1,6 detik: miring, mengalir, menggenang di tatakan, lalu tegak lagi.
+- Rak seduhan di Saya: satu cangkir per sesi 7 hari terakhir, ukurannya ikut lama sesi (di bawah 20, di bawah 40, 40 menit ke atas).
+
+## Recap mingguan
+
+- Story lima halaman (lib/ui/recap.dart): sampul dengan pemandangan, tugas beres (latar `strong`), cuaca hati, cangkir teh, dan penutup dengan kartu yang bisa disimpan jadi gambar. Maju otomatis tiap 6 detik kecuali animasi dikurangi; ketuk kiri atau kanan, tahan untuk jeda, tombol panah dan Esc di keyboard.
+- Simpan gambar: Android ke Galeri (Pictures/Beres) lalu bisa dibagikan; web sebagai unduhan PNG.
+
+## Ketik bebas
+
+- Kolom tambah cepat menandai bagian yang dikenali (tanggal, jam, ulangi, #list, !) langsung di teks dengan warna `strong` tebal dan latar tipis; chip pratinjau berisi ikon dan teks di atas `strong`. Petunjuk kolom bergantian menampilkan contoh kalimat.
+
+## Widget layar utama Android
+
+- `BeresWidget` (Kotlin, RemoteViews): pemandangan hari ini yang digambar aplikasi (PNG 960×360, sudut atas membulat sesuai tema), lalu judul ("2 dari 5 beres, 3 lagi") dan sampai tiga tugas berikut jamnya. Diperbarui setiap data berubah, ditunda 800 ms. Pratinjaunya ada di Saya.

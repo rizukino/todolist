@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'audio/ambient.dart';
 import 'data/repository.dart';
 import 'data/store.dart';
+import 'platform/home_widget.dart';
 import 'theme/beres_theme.dart';
 import 'ui/celebration.dart';
 import 'ui/home_screen.dart';
@@ -55,6 +56,7 @@ Future<void> main() async {
     ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'), moodsJson: await read('moods_v1'));
   runApp(BeresApp(store: store));
   await store.load();
+  HomeWidgetSync(store); // widget layar utama Android; di platform lain tidak melakukan apa-apa
 }
 
 class BeresApp extends StatelessWidget {

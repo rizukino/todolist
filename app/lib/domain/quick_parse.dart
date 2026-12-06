@@ -4,8 +4,11 @@ import 'task.dart';
 /// Hasil membaca kalimat tambah-cepat, misalnya
 /// "bayar listrik tiap tgl 20 jam 7 malam #rumah !" -> judul, tanggal, jam, ulangi, list, prioritas.
 class QuickParse {
-  QuickParse({required this.title, this.dueDate, this.minutes, this.repeat = const RepeatRule.none(), this.priority, this.listName});
+  QuickParse({required this.title, this.dueDate, this.minutes, this.repeat = const RepeatRule.none(), this.priority, this.listName, this.spans = const []});
   final String title;
+
+  /// Bagian kalimat asli yang dikenali (awal, akhir), untuk ditandai saat mengetik.
+  final List<(int, int)> spans;
   final DateTime? dueDate;
   final int? minutes;
   final RepeatRule repeat;
@@ -19,6 +22,15 @@ class QuickParse {
     if (repeat.repeats && repeat.isValid) repeat.describe(),
     if (priority == Priority.high) 'Penting',
     if (listName != null) '#$listName',
+  ];
+
+  /// Seperti [chips], dengan jenisnya: date, time, repeat, priority, list.
+  List<(String, String)> chipItems(DateTime today) => [
+    if (dueDate != null) ('date', _dayLabel(dueDate!, today)),
+    if (minutes != null) ('time', formatJam(minutes!)),
+    if (repeat.repeats && repeat.isValid) ('repeat', repeat.describe()),
+    if (priority == Priority.high) ('priority', 'Penting'),
+    if (listName != null) ('list', '#$listName'),
   ];
 
   static String _dayLabel(DateTime d, DateTime today) {
@@ -62,7 +74,9 @@ final _bulanRe = (_bulan.keys.toList()..sort((a, b) => b.length.compareTo(a.leng
 
 QuickParse parseQuick(String input, DateTime now) {
   final today = dateOnly(now);
+  final lead = input.length - input.trimLeft().length;
   var s = ' ${input.trim()} ';
+  final spans = <(int, int)>[];
   DateTime? due;
   int? minutes;
   var repeat = const RepeatRule.none();
@@ -74,7 +88,16 @@ QuickParse parseQuick(String input, DateTime now) {
     final m = RegExp(pattern, caseSensitive: false).firstMatch(s);
     if (m == null) return false;
     f(m);
-    s = s.replaceRange(m.start, m.end, ' ');
+    // Ganti dengan spasi sepanjang yang dibuang, supaya posisi tetap sejajar dengan kalimat asli.
+    var a = m.start, b = m.end;
+    while (a < b && s[a].trim().isEmpty) {
+      a++;
+    }
+    while (b > a && s[b - 1].trim().isEmpty) {
+      b--;
+    }
+    if (b > a) spans.add((a - 1 + lead, b - 1 + lead));
+    s = s.replaceRange(m.start, m.end, ' ' * (m.end - m.start));
     return true;
   }
 
@@ -144,7 +167,15 @@ QuickParse parseQuick(String input, DateTime now) {
 
   var title = s.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
-  return QuickParse(title: title, dueDate: due, minutes: minutes, repeat: repeat, priority: priority, listName: list);
+  return QuickParse(
+    title: title,
+    dueDate: due,
+    minutes: minutes,
+    repeat: repeat,
+    priority: priority,
+    listName: list,
+    spans: spans..sort((x, y) => x.$1.compareTo(y.$1)),
+  );
 }
 
 /// Tanggal tanpa meluber ke bulan berikutnya: tgl 31 di bulan 30 hari = tanggal 30.

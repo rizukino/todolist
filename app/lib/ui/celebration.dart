@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/beres_theme.dart';
 
@@ -89,6 +90,33 @@ class CelebrationLayerState extends State<CelebrationLayer> with SingleTickerPro
     }
   }
 
+  // ---------- Combo: tugas beres beruntun dalam waktu dekat ----------
+
+  /// Jeda maksimal antar-centang supaya masih dihitung beruntun.
+  static const comboWindow = Duration(seconds: 45);
+  DateTime? _lastDone;
+  int _combo = 0, _comboShown = 0;
+  Offset _comboAt = Offset.zero;
+
+  int get combo => _combo;
+
+  /// Catat satu tugas beres; mengembalikan panjang combo saat ini.
+  int registerDone([DateTime? now]) {
+    now ??= DateTime.now();
+    _combo = _lastDone != null && now.difference(_lastDone!) <= comboWindow ? _combo + 1 : 1;
+    _lastDone = now;
+    return _combo;
+  }
+
+  void _showCombo(Offset at) {
+    final box = _key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    setState(() {
+      _comboShown = _combo;
+      _comboAt = box.globalToLocal(at);
+    });
+  }
+
   /// Bersihkan partikel, mis. saat tema berganti.
   void clear() => setState(_parts.clear);
 
@@ -132,8 +160,89 @@ class CelebrationLayerState extends State<CelebrationLayer> with SingleTickerPro
       Positioned.fill(
         child: IgnorePointer(child: CustomPaint(painter: _Painter(_parts))),
       ),
+      if (_comboShown >= 2)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: _ComboBadge(key: ValueKey('combo$_comboShown${_lastDone?.millisecondsSinceEpoch}'), count: _comboShown, at: _comboAt),
+          ),
+        ),
     ],
   );
+}
+
+/// Teks combo per gaya bahasa.
+String comboText(BeresThemeId voice, int n) => switch (voice) {
+  BeresThemeId.mekar => '$n beruntun!',
+  BeresThemeId.tangguh => 'Combo x$n',
+  BeresThemeId.kalem => '$n berturut-turut',
+};
+
+/// Tanda combo yang meloncat masuk di dekat centang, bertahan sebentar, lalu naik dan memudar.
+class _ComboBadge extends StatelessWidget {
+  const _ComboBadge({super.key, required this.count, required this.at});
+  final int count;
+  final Offset at;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final still = MediaQuery.of(context).disableAnimations;
+    final text = comboText(k.voice, count);
+    return LayoutBuilder(
+      builder: (context, box) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 1500),
+        builder: (context, v, child) {
+          if (v >= 1) return const SizedBox.shrink();
+          final pop = still ? 1.0 : Motion.spring.transform((v / .22).clamp(0, 1));
+          final out = ((v - .7) / .3).clamp(0.0, 1.0);
+          // Di kanan, setinggi baris yang dicentang: judul tugas tetap terbaca.
+          final right = max(16.0, (box.maxWidth - 560) / 2 + 16);
+          return Stack(
+            children: [
+              Positioned(
+                right: right,
+                top: at.dy - 52 - (still ? 0 : out * 26),
+                child: Opacity(
+                  opacity: 1 - out,
+                  child: Transform.scale(scale: .6 + .4 * pop, alignment: Alignment.centerRight, child: child),
+                ),
+              ),
+            ],
+          );
+        },
+        child: Semantics(
+          liveRegion: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.id == BeresThemeId.tangguh ? k.controlRadius : 999)),
+              child: Text(
+                text,
+                style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 24 : 19, color: k.onStrong, height: 1.1),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu tugas beres: catat combo, getar, letupan, dan tanda combo kalau beruntun.
+/// [at] = posisi global centangnya; [allDone] = semua tugas hari ini sudah beres.
+void celebrateDone(BuildContext context, Offset at, {required bool allDone}) {
+  final layer = CelebrationLayer.of(context);
+  final n = layer.registerDone();
+  if (n >= 3) HapticFeedback.mediumImpact();
+  layer.burst(at, big: allDone);
+  if (n >= 2) layer._showCombo(at);
+  if (n >= 3 && !allDone) {
+    Future.delayed(const Duration(milliseconds: 160), () {
+      if (layer.mounted) layer.burst(at, small: true);
+    });
+  }
 }
 
 class _Painter extends CustomPainter {

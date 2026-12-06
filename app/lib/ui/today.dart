@@ -10,6 +10,8 @@ import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
 import 'home_screen.dart';
+import 'streak_ui.dart';
+import 'swipe.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 
@@ -82,6 +84,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final name = store.userName.trim();
+    final streak = store.streak;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -109,6 +112,7 @@ class _Header extends StatelessWidget {
                   ),
                   child: const Text('+ Isi namamu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 ),
+              if (streak.count > 0) ...[SizedBox(height: name.isEmpty ? 2 : 10), StreakChip(streak: streak, onTap: onAvatar)],
             ],
           ),
         ),
@@ -406,12 +410,7 @@ class ScenePlanCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: ratio),
-                  duration: context.motion(const Duration(milliseconds: 1100)),
-                  curve: Motion.emphasized,
-                  builder: (_, v, _) => CustomPaint(painter: LandscapePainter(k, progress: v)),
-                ),
+                LivingScene(progress: ratio, mood: store.moodOn(day), done: done),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   child: Column(
@@ -538,15 +537,27 @@ class _PlanBar extends StatelessWidget {
 /// Pemandangan yang digambar sendiri: punggung bukit berlapis, kabut, dan matahari (bulan di Midnight)
 /// yang naik dari cakrawala ke puncak langit mengikuti [progress] 0..1.
 class LandscapePainter extends CustomPainter {
-  LandscapePainter(this.k, {required this.progress});
+  LandscapePainter(this.k, {required this.progress, this.mood, this.grown = 0, this.t = .3});
   final BeresTokens k;
   final double progress;
+
+  /// Mood hari itu (1 berat sampai 5 baik) menentukan cuaca; null = langit biasa.
+  final int? mood;
+
+  /// Jumlah tugas beres (boleh pecahan saat sedang tumbuh): tiap satu menambah pohon, rumah menyala, atau semak teh.
+  final double grown;
+
+  /// Fase putaran 0..1 untuk awan, hujan, dan burung.
+  final double t;
+
+  static const maxGrown = 10;
 
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
+    c.clipRect(Offset.zero & s);
     final horizon = h * .62;
-    final (skyTop, skyLow, ridges, sunColor) = switch (k.id) {
+    var (skyTop, skyLow, ridges, sunColor) = switch (k.id) {
       BeresThemeId.mekar => (
         const Color(0xFFFFEEF0),
         const Color(0xFFFFD6CC),
@@ -566,6 +577,17 @@ class LandscapePainter extends CustomPainter {
         k.accent,
       ),
     };
+    // Hari yang berat: langit lebih kelabu.
+    final gloom = switch (mood) {
+      1 => .38,
+      2 => .22,
+      _ => 0.0,
+    };
+    if (gloom > 0) {
+      final grey = k.isDark ? const Color(0xFF0A101C) : const Color(0xFFB7BDC9);
+      skyTop = Color.lerp(skyTop, grey, gloom)!;
+      skyLow = Color.lerp(skyLow, grey, gloom)!;
+    }
     final rect = Offset.zero & s;
     c.drawRect(
       rect,
@@ -614,8 +636,15 @@ class LandscapePainter extends CustomPainter {
       );
     }
 
+    if (mood == 5) _rays(c, sun, sunR, sunColor);
+    if (mood != null && mood! <= 3) _clouds(c, s, mood!);
+    if (mood == 4 && !k.isDark) _birds(c, s);
+    if (mood == 5 && k.isDark) _shootingStar(c, s);
+
     // Empat punggung bukit, makin dekat makin gelap dan makin rendah.
     for (var layer = 0; layer < 4; layer++) {
+      // Yang tumbuh berdiri di punggung bukit ketiga, lalu bukit terdepan menutup kakinya.
+      if (layer == 3) _grow(c, s);
       final base = horizon + layer * h * .085;
       final amp = h * (.13 - layer * .02);
       final path = Path()..moveTo(0, h);
@@ -682,10 +711,320 @@ class LandscapePainter extends CustomPainter {
           ..restore();
       }
     }
+    if (mood != null && mood! <= 2) _rain(c, s, mood == 1 ? 64 : 30);
+  }
+
+  double _frac(double v) => v - v.floorToDouble();
+
+  void _clouds(Canvas c, Size s, int mood) {
+    final w = s.width, h = s.height;
+    final n = switch (mood) {
+      1 => 4,
+      2 => 3,
+      _ => 2,
+    };
+    final color = k.isDark
+        ? const Color(0xFF2B3B5A)
+        : mood <= 2
+        ? const Color(0xFFE6E4EA)
+        : Colors.white;
+    final rnd = Random(11);
+    for (var i = 0; i < n; i++) {
+      final cw = w * (.22 + rnd.nextDouble() * .12);
+      final speed = .6 + rnd.nextDouble() * .5;
+      final x = _frac(rnd.nextDouble() + t * speed) * (w + cw * 2) - cw;
+      final y = h * (.12 + rnd.nextDouble() * .26);
+      final p = Paint()..color = color.withValues(alpha: k.isDark ? .92 : (mood <= 2 ? .95 : .85));
+      final ch = cw * .32;
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, cw, ch), Radius.circular(ch / 2)), p);
+      c.drawCircle(Offset(x + cw * .34, y + ch * .1), ch * .62, p);
+      c.drawCircle(Offset(x + cw * .62, y + ch * .02), ch * .8, p);
+    }
+  }
+
+  void _rain(Canvas c, Size s, int n) {
+    final w = s.width, h = s.height;
+    final rnd = Random(5);
+    final p = Paint()
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round
+      ..color = (k.isDark ? const Color(0xFF9FB4D6) : const Color(0xFF6F7F9C)).withValues(alpha: .42);
+    for (var i = 0; i < n; i++) {
+      final x0 = rnd.nextDouble() * (w + 30);
+      final y = _frac(rnd.nextDouble() + t * (14 + rnd.nextDouble() * 4)) * (h + 20) - 10;
+      final len = 7 + rnd.nextDouble() * 6;
+      final x = x0 - y * .18;
+      c.drawLine(Offset(x, y), Offset(x - len * .18, y + len), p);
+    }
+  }
+
+  void _rays(Canvas c, Offset sun, double r, Color color) {
+    final p = Paint()..color = color.withValues(alpha: k.isDark ? .06 : .16);
+    const n = 10;
+    final spin = t * pi * 2 / n;
+    for (var i = 0; i < n; i++) {
+      final a = spin + i * pi * 2 / n;
+      c.drawPath(
+        Path()
+          ..moveTo(sun.dx, sun.dy)
+          ..lineTo(sun.dx + cos(a - .09) * r * 3.6, sun.dy + sin(a - .09) * r * 3.6)
+          ..lineTo(sun.dx + cos(a + .09) * r * 3.6, sun.dy + sin(a + .09) * r * 3.6)
+          ..close(),
+        p,
+      );
+    }
+  }
+
+  void _birds(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..color = ridges3(k).withValues(alpha: .7);
+    for (final (i, b) in const [(.5, .2), (.56, .27), (.62, .17)].indexed) {
+      final x = w * _frac(b.$1 + t * .5), y = h * b.$2;
+      final flap = sin((t * 40 + i) * pi) * 2.4;
+      c.drawPath(
+        Path()
+          ..moveTo(x - 5, y - flap)
+          ..quadraticBezierTo(x - 2, y - 2, x, y)
+          ..quadraticBezierTo(x + 2, y - 2, x + 5, y - flap),
+        p,
+      );
+    }
+  }
+
+  void _shootingStar(Canvas c, Size s) {
+    final p = _frac(t * 3);
+    if (p > .18) return;
+    final q = p / .18;
+    final from = Offset(s.width * (.15 + q * .4), s.height * (.08 + q * .18));
+    c.drawLine(
+      from,
+      from - const Offset(26, 11),
+      Paint()
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0xFFEAF0F8).withValues(alpha: 1 - q),
+            const Color(0x00EAF0F8),
+          ],
+        ).createShader(Rect.fromPoints(from, from - const Offset(26, 11))),
+    );
+  }
+
+  static Color ridges3(BeresTokens k) => switch (k.id) {
+    BeresThemeId.mekar => const Color(0xFFB85B7C),
+    BeresThemeId.tangguh => const Color(0xFF0C1526),
+    BeresThemeId.kalem => const Color(0xFF2E5139),
+  };
+
+  /// Satu elemen per tugas beres, berjajar di kanan supaya tidak tertutup tombol.
+  void _grow(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final n = min(grown, maxGrown.toDouble());
+    if (n <= 0) return;
+    final u = h * .085;
+    // Barisan belakang dulu (ganjil), lalu depan (genap), supaya yang depan menutupi.
+    final order = [for (var i = 1; i < maxGrown; i += 2) i, for (var i = 0; i < maxGrown; i += 2) i];
+    for (final i in order) {
+      final g = (n - i).clamp(0.0, 1.0);
+      if (g <= 0) continue;
+      final scale = Curves.easeOutBack.transform(g);
+      final back = i.isOdd;
+      final x = w * (.52 + .046 * i);
+      final y = h * (back ? .775 : .805);
+      c
+        ..save()
+        ..translate(x, y)
+        ..scale(scale * (back ? .82 : 1));
+      switch (k.id) {
+        case BeresThemeId.mekar:
+          _blossomTree(c, u, i);
+        case BeresThemeId.tangguh:
+          _cabin(c, u, i);
+        case BeresThemeId.kalem:
+          _teaBush(c, u, i);
+      }
+      c.restore();
+    }
+  }
+
+  void _blossomTree(Canvas c, double u, int i) {
+    c.drawLine(
+      Offset.zero,
+      Offset(0, -u * 1.15),
+      Paint()
+        ..strokeWidth = u * .2
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFF8A4B5C),
+    );
+    final deep = Paint()..color = i % 3 == 0 ? const Color(0xFFE5809E) : const Color(0xFFEE97B0);
+    final light = Paint()..color = const Color(0xFFFAC6D4);
+    c
+      ..drawCircle(Offset(-u * .42, -u * 1.25), u * .5, deep)
+      ..drawCircle(Offset(u * .42, -u * 1.3), u * .48, deep)
+      ..drawCircle(Offset(0, -u * 1.62), u * .6, deep)
+      ..drawCircle(Offset(-u * .15, -u * 1.72), u * .3, light)
+      ..drawCircle(Offset(u * .3, -u * 1.38), u * .2, light);
+  }
+
+  void _cabin(Canvas c, double u, int i) {
+    final glow = k.accent;
+    final wW = u * 1.15, hH = u * .8;
+    c.drawCircle(
+      Offset(0, -hH * .55),
+      u * 1.5,
+      Paint()
+        ..shader = RadialGradient(colors: [glow.withValues(alpha: .35), glow.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: Offset(0, -hH * .55), radius: u * 1.5)),
+    );
+    final body = Paint()..color = const Color(0xFF070E1A);
+    c.drawRect(Rect.fromLTWH(-wW / 2, -hH, wW, hH), body);
+    c.drawPath(
+      Path()
+        ..moveTo(-wW * .62, -hH)
+        ..lineTo(0, -hH - u * .62)
+        ..lineTo(wW * .62, -hH)
+        ..close(),
+      body,
+    );
+    final win = Paint()..color = i.isEven ? const Color(0xFFFFC15E) : glow;
+    c.drawRect(Rect.fromCenter(center: Offset(-wW * .2, -hH * .55), width: u * .3, height: u * .3), win);
+    if (i % 3 != 1) c.drawRect(Rect.fromCenter(center: Offset(wW * .22, -hH * .55), width: u * .26, height: u * .3), win);
+  }
+
+  void _teaBush(Canvas c, double u, int i) {
+    // Pagar teh yang dipangkas membulat, dengan garis petikan yang lebih muda.
+    final dome = Path()
+      ..moveTo(-u * 1.05, 0)
+      ..cubicTo(-u * 1.05, -u * 1.15, u * 1.05, -u * 1.15, u * 1.05, 0)
+      ..close();
+    c.drawPath(dome, Paint()..color = const Color(0xFF365E43));
+    final stripe = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = u * .16
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFF6F9A6F);
+    c
+      ..save()
+      ..clipPath(dome);
+    for (final y in [.28, .58]) {
+      c.drawPath(
+        Path()
+          ..moveTo(-u * 1.1, -u * y + u * .12)
+          ..quadraticBezierTo(0, -u * y - u * .14, u * 1.1, -u * y + u * .12),
+        stripe,
+      );
+    }
+    c.restore();
+    c.drawPath(
+      Path()
+        ..moveTo(-u * .55, -u * .74)
+        ..quadraticBezierTo(0, -u * .92, u * .5, -u * .76),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = u * .14
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFA9C79F),
+    );
+    if (i % 4 == 2) {
+      // Sesekali ada bunga teh putih.
+      c.drawCircle(Offset(u * .5, -u * .55), u * .16, Paint()..color = const Color(0xFFF8F3EA));
+    }
   }
 
   @override
-  bool shouldRepaint(LandscapePainter o) => o.progress != progress || o.k != k;
+  bool shouldRepaint(LandscapePainter o) => o.progress != progress || o.k != k || o.mood != mood || o.grown != grown || o.t != t;
+}
+
+/// Pemandangan yang hidup: cuaca bergerak pelan dan elemen tumbuh setiap ada tugas yang beres.
+/// Gerakan berhenti saat pengguna meminta animasi dikurangi.
+class LivingScene extends StatefulWidget {
+  const LivingScene({super.key, required this.progress, required this.mood, required this.done});
+  final double progress;
+  final int? mood;
+  final int done;
+
+  @override
+  State<LivingScene> createState() => _LivingSceneState();
+}
+
+class _LivingSceneState extends State<LivingScene> with SingleTickerProviderStateMixin {
+  late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 24));
+
+  void _sync() {
+    final still = MediaQuery.of(context).disableAnimations || widget.mood == null;
+    if (still) {
+      _loop.stop();
+    } else if (!_loop.isAnimating) {
+      _loop.repeat();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(LivingScene old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  String _describe(BuildContext context) {
+    final weather = switch (widget.mood) {
+      1 => 'hujan',
+      2 => 'gerimis',
+      3 => 'berawan',
+      4 => 'cerah',
+      5 => 'cerah berseri',
+      _ => null,
+    };
+    final thing = switch (BeresTokens.of(context).id) {
+      BeresThemeId.mekar => 'pohon sakura',
+      BeresThemeId.tangguh => 'rumah menyala',
+      BeresThemeId.kalem => 'semak teh',
+    };
+    final n = min(widget.done, LandscapePainter.maxGrown);
+    return ['Pemandangan', ?weather, if (n > 0) '$n $thing'].join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final slow = context.motion(const Duration(milliseconds: 1100));
+    return Semantics(
+      label: _describe(context),
+      image: true,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: min(widget.done, LandscapePainter.maxGrown).toDouble()),
+        duration: context.motion(const Duration(milliseconds: 900)),
+        curve: Curves.linear,
+        builder: (_, grown, _) => TweenAnimationBuilder<double>(
+          tween: Tween(end: widget.progress),
+          duration: slow,
+          curve: Motion.emphasized,
+          builder: (_, v, _) => AnimatedBuilder(
+            animation: _loop,
+            builder: (_, _) => CustomPaint(
+              painter: LandscapePainter(k, progress: v, mood: widget.mood, grown: grown, t: _loop.isAnimating ? _loop.value : .3),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ======================================================================
@@ -724,108 +1063,116 @@ class _TimelineRow extends StatelessWidget {
       if (t.subtasks.isNotEmpty) TextSpan(text: ' · ${t.stepsDone} dari ${t.subtasks.length} ${itemWords(t).item}'),
       if (isShopping(t) && shoppingTotal(t) > 0) TextSpan(text: ' · ${rupiah(shoppingTotal(t))}'),
     ];
-    return InkWell(
-      borderRadius: BorderRadius.circular(k.tileRadius),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => TaskDetailScreen(store: store, taskId: t.id),
+    return SwipeToDone(
+      done: t.done,
+      onCommit: (pos) {
+        final wasDone = t.done;
+        final allDone = store.toggleDone(t.id);
+        if (!wasDone) celebrateDone(context, pos, allDone: allDone);
+      },
+      child: InkWell(
+        borderRadius: BorderRadius.circular(k.tileRadius),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TaskDetailScreen(store: store, taskId: t.id),
+          ),
         ),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 44,
-              child: Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  // Garis penghubung antarlingkaran.
-                  Positioned(
-                    top: first ? 22 : 0,
-                    bottom: last ? null : 0,
-                    height: last ? 22 : null,
-                    child: Container(width: 2, color: first && last ? Colors.transparent : k.line),
-                  ),
-                  ColoredBox(
-                    color: k.bg,
-                    child: BeresCheck(
-                      value: t.done,
-                      label: t.title,
-                      size: 22,
-                      onChanged: (pos) {
-                        final wasDone = t.done;
-                        final allDone = store.toggleDone(t.id);
-                        if (!wasDone) CelebrationLayer.of(context).burst(pos, big: allDone);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 11, bottom: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 44,
+                child: Stack(
+                  alignment: Alignment.topCenter,
                   children: [
-                    Text(
-                      t.title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.3,
-                        fontWeight: t.done ? FontWeight.w500 : FontWeight.w700,
-                        color: t.done ? k.muted : k.ink,
-                        decoration: t.done ? TextDecoration.lineThrough : null,
+                    // Garis penghubung antarlingkaran.
+                    Positioned(
+                      top: first ? 22 : 0,
+                      bottom: last ? null : 0,
+                      height: last ? 22 : null,
+                      child: Container(width: 2, color: first && last ? Colors.transparent : k.line),
+                    ),
+                    ColoredBox(
+                      color: k.bg,
+                      child: BeresCheck(
+                        value: t.done,
+                        label: t.title,
+                        size: 22,
+                        onChanged: (pos) {
+                          final wasDone = t.done;
+                          final allDone = store.toggleDone(t.id);
+                          if (!wasDone) celebrateDone(context, pos, allDone: allDone);
+                        },
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text.rich(TextSpan(children: bits), style: meta),
-                    if (t.isOverdue(store.today) || (!t.done && t.priority == Priority.high))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Wrap(
-                          spacing: 10,
-                          children: [
-                            if (t.isOverdue(store.today))
-                              Text(
-                                copy.late(store.daysLate(t)),
-                                style: meta.copyWith(color: k.late, fontWeight: FontWeight.w600),
-                              ),
-                            if (!t.done && t.priority == Priority.high)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.flag_outlined, size: 13, color: k.late),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'Penting',
-                                    style: meta.copyWith(color: k.late, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Padding(
-              padding: const EdgeInsets.only(top: 13),
-              child: t.dueMinutes != null
-                  ? Text(
-                      formatJam(t.dueMinutes!),
-                      style: meta.copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
-                    )
-                  : t.repeat.repeats
-                  ? Icon(Icons.repeat_rounded, size: 15, color: k.muted, semanticLabel: t.repeat.describe())
-                  : const SizedBox.shrink(),
-            ),
-            const SizedBox(width: 4),
-          ],
+              const SizedBox(width: 6),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 11, bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.3,
+                          fontWeight: t.done ? FontWeight.w500 : FontWeight.w700,
+                          color: t.done ? k.muted : k.ink,
+                          decoration: t.done ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text.rich(TextSpan(children: bits), style: meta),
+                      if (t.isOverdue(store.today) || (!t.done && t.priority == Priority.high))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Wrap(
+                            spacing: 10,
+                            children: [
+                              if (t.isOverdue(store.today))
+                                Text(
+                                  copy.late(store.daysLate(t)),
+                                  style: meta.copyWith(color: k.late, fontWeight: FontWeight.w600),
+                                ),
+                              if (!t.done && t.priority == Priority.high)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.flag_outlined, size: 13, color: k.late),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'Penting',
+                                      style: meta.copyWith(color: k.late, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Padding(
+                padding: const EdgeInsets.only(top: 13),
+                child: t.dueMinutes != null
+                    ? Text(
+                        formatJam(t.dueMinutes!),
+                        style: meta.copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                      )
+                    : t.repeat.repeats
+                    ? Icon(Icons.repeat_rounded, size: 15, color: k.muted, semanticLabel: t.repeat.describe())
+                    : const SizedBox.shrink(),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
         ),
       ),
     );

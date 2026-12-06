@@ -18,7 +18,7 @@ Orang Indonesia usia 20–40an yang mengatur sendiri urusan kerja, rumah, dan ke
 
 ## Product Purpose
 
-To-do list yang terasa personal sejak menit pertama, dan isinya lebih dari sekadar centang: subtask, tenggat + jam, pengingat, pengulangan, prioritas, dan list. Beres juga mencatat mood harian, supaya user bisa melihat hari-harinya, bukan cuma daftar tugasnya: mood tampil di baris minggu, Kalender, dan ringkasan Saya. Sukses berarti user bertahan: aktivasi hari pertama ≥ 50%, retensi D7 ≥ 25% (lihat `docs/spec-mvp.md`).
+To-do list yang terasa personal sejak menit pertama, dan isinya lebih dari sekadar centang: subtask, tenggat + jam, pengingat, pengulangan, prioritas, dan list. Beres juga mencatat mood harian, supaya user bisa melihat hari-harinya, bukan cuma daftar tugasnya: mood tampil di baris minggu, Kalender, dan ringkasan Saya. Hari itu juga tergambar: cuaca pemandangan ikut mood, dan setiap tugas beres menumbuhkan sesuatu di sana. Kebiasaan bertahan dijaga tanpa menghukum: streak dengan satu hari libur per minggu, combo saat menyelesaikan beruntun, recap mingguan yang bisa disimpan jadi gambar, dan widget layar utama Android. Sukses berarti user bertahan: aktivasi hari pertama ≥ 50%, retensi D7 ≥ 25% (lihat `docs/spec-mvp.md`).
 
 ## Positioning
 

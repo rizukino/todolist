@@ -188,7 +188,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                   label: 'Tandai selesai',
                   onChanged: (pos) {
                     final was = t.done, all = widget.store.toggleDone(t.id);
-                    if (!was) CelebrationLayer.of(context).burst(pos, big: all);
+                    if (!was) celebrateDone(context, pos, allDone: all);
                     setState(() {});
                   },
                 ),
