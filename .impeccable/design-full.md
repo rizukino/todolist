@@ -261,3 +261,12 @@ Cincin 260 px dengan waktu (font display), status, dan tombol bulat besar mulai/
 ## Mood
 
 Disimpan di `moods_v1` sebagai peta tanggal ke nilai 1–5. Tampil di baris minggu, kartu mood Hari ini, Kalender (baris lima wajah untuk hari terpilih yang tidak di masa depan), dan kartu "Mood 7 hari" di Saya yang membandingkan rata-rata tugas beres di hari ber-mood baik dengan hari lain.
+
+## Onboarding (kenalan dulu, tema belakangan)
+
+Empat pertanyaan di kanvas netral yang bukan milik tema mana pun: latar #FFFFFF, tinta #1F2326, garis #DADDE1, abu #5D6369. Pertanyaan Plus Jakarta Sans tebal 34 px, rata kiri, satu kalimat penjelas di bawahnya; empat ruas progres di atas, "Lewati" di kanan atas, tombol tinta lebar di bawah yang labelnya berubah sesuai keadaan ("Lanjut tanpa nama", "Lewati dulu", "Lihat hasilnya").
+
+- Kesibukan: stiker bergaris tinta 2 px; saat dipilih terisi pasangan `strong`/`onStrong` salah satu tema (bergiliran Sakura, Midnight, Matcha), miring 2–4 derajat, dan meletup dengan `Motion.spring`. Maksimal tiga; sisanya meredup.
+- Tipe: tiga baris besar dengan bayangan tinta yang meluncur (aturan efek slide).
+- Mood: lima wajah dengan lingkaran tinta yang meluncur.
+- Hasil: satu-satunya momen "wah". Layar berpindah ke tema yang disarankan, nama tema tampil besar dengan huruf display tema itu, pemandangan `LandscapePainter` tampil di PageView dengan matahari (bulan di Midnight) terbit, dan `Segmented` tiga tema untuk berpindah. Gaya bahasa tetap mengikuti tipe, tema hanya mengubah tampilan.

@@ -1,12 +1,41 @@
+import 'dart:math';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
 import '../theme/beres_theme.dart';
-import '../theme/copy.dart';
 import 'celebration.dart';
+import 'today.dart';
 import 'widgets.dart';
 
-/// Pilih tema awal (Sakura, Midnight, Matcha). Seluruh aplikasi langsung berganti tema saat dipilih.
+/// Kanvas netral sebelum tema terpilih: putih, tinta gelap, garis abu. Aksennya warna tiga tema.
+abstract final class _N {
+  static const bg = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF1F2326);
+  static const line = Color(0xFFDADDE1);
+  static const muted = Color(0xFF5D6369);
+}
+
+/// Tipe user → tema dan gaya bahasa yang disarankan.
+const _types = [
+  ('plan', 'Semua harus terencana', 'Daftar rapi, jadwal jelas, hati tenang.', Icons.event_note_rounded, BeresThemeId.kalem),
+  ('flow', 'Ngalir aja', 'Yang penting jalan, satu-satu.', Icons.air_rounded, BeresThemeId.mekar),
+  ('rush', 'Gas kalau udah mepet', 'Deadline itu bahan bakar.', Icons.bolt_rounded, BeresThemeId.tangguh),
+];
+
+const _areaIcons = {
+  'kuliah': Icons.school_rounded,
+  'kerja': Icons.work_rounded,
+  'bisnis': Icons.storefront_rounded,
+  'konten': Icons.photo_camera_rounded,
+  'rumah': Icons.home_rounded,
+  'selfcare': Icons.spa_rounded,
+};
+
+const _moodWords = ['Berat banget', 'Kurang oke', 'Biasa aja', 'Lumayan', 'Senang banget'];
+
+/// Kenalan dulu: nama, kesibukan, tipe, mood hari ini. Lalu tema dipilihkan sebagai hasilnya.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.store});
   final BeresStore store;
@@ -16,95 +45,737 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  bool _tried = false;
+  static const _questions = 4;
+  int _step = 0, _prev = 0;
   late final _name = TextEditingController(text: widget.store.userName);
+  final _nameFocus = FocusNode();
+  final _areas = <String>{};
+  String? _type;
+  int? _mood;
+
+  @override
+  void initState() {
+    super.initState();
+    _name.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
     _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
+  }
+
+  void _go(int step) {
+    FocusScope.of(context).unfocus();
+    if (step == _questions) _reveal();
+    setState(() {
+      _prev = _step;
+      _step = step;
+    });
+  }
+
+  /// Masuk ke layar hasil: tema dan gaya bahasa mengikuti tipe yang dipilih.
+  void _reveal() {
+    final store = widget.store;
+    store.setName(_name.text.trim());
+    final type = _types.where((t) => t.$1 == _type).firstOrNull;
+    store.chooseTheme(type?.$5 ?? store.theme);
+    if (_mood != null && store.moodOn(store.today) != _mood) store.setMood(store.today, _mood!);
+  }
+
+  void _enter(Offset from) {
+    final store = widget.store;
+    store.applyProfile(areas: _areas, type: _type);
+    CelebrationLayer.of(context).burst(from, big: true);
+    store.finishOnboarding();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final forward = _step >= _prev;
+    final page = switch (_step) {
+      0 => _NameStep(controller: _name, focus: _nameFocus, onNext: () => _go(1)),
+      1 => _AreasStep(selected: _areas, onToggle: (a) => setState(() => _areas.contains(a) ? _areas.remove(a) : _areas.add(a))),
+      2 => _TypeStep(selected: _type, onPick: (t) => setState(() => _type = t)),
+      3 => _MoodStep(selected: _mood, onPick: (m) => setState(() => _mood = _mood == m ? null : m)),
+      _ => _ResultStep(store: widget.store, typeVoice: _types.where((t) => t.$1 == _type).firstOrNull?.$5, onEnter: _enter),
+    };
+    final switcher = AnimatedSwitcher(
+      duration: context.motion(const Duration(milliseconds: 380)),
+      switchInCurve: Motion.emphasized,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [...prev, ?cur]),
+      transitionBuilder: (child, a) {
+        final incoming = child.key == ValueKey(_step);
+        final dx = (incoming ? 1 : -1) * (forward ? 1 : -1) * .12;
+        return FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(a),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(_step), child: page),
+    );
+    if (_step == _questions) {
+      return PopScope(canPop: false, onPopInvokedWithResult: (didPop, _) => didPop ? null : _go(_questions - 1), child: switcher);
+    }
+    final canNext = _step != 2 || _type != null;
+    final nextLabel = switch (_step) {
+      0 => _name.text.trim().isEmpty ? 'Lanjut tanpa nama' : 'Lanjut',
+      1 => _areas.isEmpty ? 'Lewati dulu' : 'Lanjut',
+      3 => _mood == null ? 'Lewati dulu' : 'Lihat hasilnya',
+      _ => 'Lanjut',
+    };
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : _go(_step - 1),
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          scaffoldBackgroundColor: _N.bg,
+          textSelectionTheme: const TextSelectionThemeData(cursorColor: _N.ink, selectionColor: Color(0x331F2326), selectionHandleColor: _N.ink),
+        ),
+        child: Scaffold(
+          backgroundColor: _N.bg,
+          body: SafeArea(
+            child: CenteredBody(
+              child: Column(
+                children: [
+                  _TopBar(step: _step, total: _questions, onBack: _step == 0 ? null : () => _go(_step - 1), onSkip: () => _go(_questions)),
+                  Expanded(child: ClipRect(child: switcher)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                    child: _InkButton(label: nextLabel, onPressed: canNext ? () => _go(_step + 1) : null),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// Bagian bersama
+// ======================================================================
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.step, required this.total, required this.onBack, required this.onSkip});
+  final int step, total;
+  final VoidCallback? onBack;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: onBack == null
+                ? null
+                : IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back_rounded, color: _N.ink),
+                  ),
+          ),
+          // Empat ruas: berapa pertanyaan yang sudah lewat.
+          Expanded(
+            child: Semantics(
+              label: 'Pertanyaan ${step + 1} dari $total',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  for (var i = 0; i < total; i++)
+                    Expanded(
+                      child: Container(
+                        height: 6,
+                        margin: EdgeInsets.only(right: i == total - 1 ? 0 : 6),
+                        decoration: BoxDecoration(color: _N.line, borderRadius: BorderRadius.circular(99)),
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedFractionallySizedBox(
+                          duration: context.motion(Motion.slide),
+                          curve: Motion.emphasized,
+                          widthFactor: i <= step ? 1 : 0,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(color: _N.ink, borderRadius: BorderRadius.circular(99)),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onSkip,
+            style: TextButton.styleFrom(foregroundColor: _N.muted, minimumSize: const Size(64, 44)),
+            child: const Text('Lewati', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InkButton extends StatelessWidget {
+  const _InkButton({required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: _N.ink,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: _N.line,
+          disabledForegroundColor: _N.muted,
+          padding: const EdgeInsets.symmetric(vertical: 17),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        child: AnimatedSwitcher(
+          duration: context.motion(Motion.fast),
+          child: Text(label, key: ValueKey(label)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pertanyaan besar rata kiri dengan satu kalimat penjelas.
+class _Question extends StatelessWidget {
+  const _Question(this.title, this.helper);
+  final String title, helper;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 34, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -1.1, color: _N.ink),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(helper, style: const TextStyle(fontSize: 15, height: 1.4, color: _N.muted)),
+      ],
+    );
+  }
+}
+
+class _StepScroll extends StatelessWidget {
+  const _StepScroll({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 16), children: children);
+  }
+}
+
+// ======================================================================
+// 1. Nama
+// ======================================================================
+
+class _NameStep extends StatelessWidget {
+  const _NameStep({required this.controller, required this.focus, required this.onNext});
+  final TextEditingController controller;
+  final FocusNode focus;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StepScroll(
+      children: [
+        const _Question('Hai! Mau dipanggil siapa?', 'Biar sapaan tiap pagi pas buat kamu. Boleh nama panggilan.'),
+        const SizedBox(height: 28),
+        TextField(
+          controller: controller,
+          focusNode: focus,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => onNext(),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: _N.ink, letterSpacing: -.4),
+          decoration: const InputDecoration(
+            hintText: 'Nama kamu',
+            counterText: '',
+            hintStyle: TextStyle(color: Color(0xFF6E747A), fontWeight: FontWeight.w600),
+            contentPadding: EdgeInsets.symmetric(vertical: 8),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _N.line, width: 2)),
+            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _N.ink, width: 2.5)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================================
+// 2. Kesibukan (stiker)
+// ======================================================================
+
+class _AreasStep extends StatelessWidget {
+  const _AreasStep({required this.selected, required this.onToggle});
+  final Set<String> selected;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final full = selected.length >= 3;
+    final palette = [for (final id in BeresThemeId.values) BeresTokens.forId(id)];
+    return _StepScroll(
+      children: [
+        const _Question('Lagi sibuk ngurusin apa aja?', 'Pilih sampai tiga. Beres siapin tugas pertamamu dari sini.'),
+        const SizedBox(height: 26),
+        Wrap(
+          spacing: 10,
+          runSpacing: 12,
+          children: [
+            for (final (i, e) in BeresStore.profileAreas.entries.indexed)
+              _Sticker(
+                label: e.value.$1,
+                icon: _areaIcons[e.key]!,
+                selected: selected.contains(e.key),
+                enabled: !full || selected.contains(e.key),
+                tilt: (i.isEven ? -1 : 1) * (2.0 + i % 3),
+                fill: palette[i % 3].strong,
+                onFill: palette[i % 3].onStrong,
+                onTap: () => onToggle(e.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        AnimatedOpacity(
+          duration: context.motion(Motion.fast),
+          opacity: full ? 1 : 0,
+          child: Semantics(
+            liveRegion: true,
+            child: Text(full ? 'Udah tiga. Lepas salah satu kalau mau ganti.' : '', style: TextStyle(color: _N.muted, fontSize: 13.5)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Stiker tebal: garis tinta 2px; saat dipilih terisi warna tema, sedikit miring, dan meletup.
+class _Sticker extends StatelessWidget {
+  const _Sticker({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.enabled,
+    required this.tilt,
+    required this.fill,
+    required this.onFill,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final bool selected, enabled;
+  final double tilt;
+  final Color fill, onFill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? onFill : (enabled ? _N.ink : _N.muted);
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap();
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      label: label,
+      hint: enabled ? null : 'Udah pilih tiga',
+      onTap: enabled ? tap : null,
+      excludeSemantics: true,
+      child: AnimatedRotation(
+        duration: context.motion(Motion.slide),
+        curve: Motion.spring,
+        turns: selected ? tilt / 360 : 0,
+        child: AnimatedScale(
+          duration: context.motion(Motion.slide),
+          curve: Motion.spring,
+          scale: selected ? 1.06 : 1,
+          // Isian di Material sendiri, supaya riak dan tanda fokus keyboard tetap terlihat di atasnya.
+          child: Material(
+            color: selected ? fill : _N.bg,
+            shape: StadiumBorder(side: BorderSide(color: selected ? fill : (enabled ? _N.ink : _N.line), width: 2)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: enabled ? tap : null,
+              focusColor: (selected ? onFill : _N.ink).withValues(alpha: .16),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 20, color: fg),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: fg),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// 3. Tipe
+// ======================================================================
+
+class _TypeStep extends StatelessWidget {
+  const _TypeStep({required this.selected, required this.onPick});
+  final String? selected;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final idx = _types.indexWhere((t) => t.$1 == selected);
+    final ts = MediaQuery.textScalerOf(context);
+    // Huruf besar membuat judul dan penjelas membungkus jadi beberapa baris: baris ikut meninggi.
+    final f = ts.scale(1);
+    final rowH = f <= 1.15 ? 84.0 : 84 + (f - 1) * 150;
+    const gap = 10.0;
+    return _StepScroll(
+      children: [
+        const _Question('Kamu tipe yang mana?', 'Ini nentuin cara Beres ngajak kamu ngobrol. Bisa diganti nanti.'),
+        const SizedBox(height: 26),
+        SizedBox(
+          height: rowH * 3 + gap * 2,
+          child: Stack(
+            children: [
+              for (var i = 0; i < 3; i++)
+                Positioned(
+                  top: (rowH + gap) * i,
+                  left: 0,
+                  right: 0,
+                  height: rowH,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _N.line, width: 2),
+                    ),
+                  ),
+                ),
+              // Bayangan tinta meluncur ke pilihan.
+              AnimatedPositioned(
+                duration: context.motion(Motion.slide),
+                curve: Motion.spring,
+                top: (rowH + gap) * max(0, idx),
+                left: 0,
+                right: 0,
+                height: rowH,
+                child: AnimatedOpacity(
+                  duration: context.motion(Motion.fast),
+                  opacity: idx < 0 ? 0 : 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: _N.ink, borderRadius: BorderRadius.circular(20)),
+                  ),
+                ),
+              ),
+              for (final (i, t) in _types.indexed)
+                Positioned(
+                  top: (rowH + gap) * i,
+                  left: 0,
+                  right: 0,
+                  height: rowH,
+                  child: Semantics(
+                    button: true,
+                    inMutuallyExclusiveGroup: true,
+                    checked: i == idx,
+                    label: '${t.$2}. ${t.$3}',
+                    excludeSemantics: true,
+                    onTap: () => onPick(t.$1),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        focusColor: (i == idx ? Colors.white : _N.ink).withValues(alpha: .16),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onPick(t.$1);
+                        },
+                        child: TweenAnimationBuilder<Color?>(
+                          tween: ColorTween(end: i == idx ? Colors.white : _N.ink),
+                          duration: context.motion(Motion.fast),
+                          builder: (_, c, _) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Row(
+                              children: [
+                                Icon(t.$4, size: 28, color: c),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        t.$2,
+                                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c, letterSpacing: -.2),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(t.$3, style: TextStyle(fontSize: 14, height: 1.3, color: i == idx ? const Color(0xFFE3E6E9) : _N.muted)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================================
+// 4. Mood
+// ======================================================================
+
+class _MoodStep extends StatelessWidget {
+  const _MoodStep({required this.selected, required this.onPick});
+  final int? selected;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StepScroll(
+      children: [
+        const _Question('Gimana mood kamu hari ini?', 'Beres nyatet mood harianmu. Polanya kelihatan nanti di Saya.'),
+        const SizedBox(height: 36),
+        LayoutBuilder(
+          builder: (context, box) {
+            final slot = box.maxWidth / 5;
+            final d = min(60.0, slot - 4);
+            return SizedBox(
+              height: d,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AnimatedPositioned(
+                    duration: context.motion(Motion.slide),
+                    curve: Motion.spring,
+                    left: slot * ((selected ?? 3) - 1) + (slot - d) / 2,
+                    top: 0,
+                    width: d,
+                    height: d,
+                    child: AnimatedOpacity(
+                      duration: context.motion(Motion.fast),
+                      opacity: selected == null ? 0 : 1,
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(color: _N.ink, shape: BoxShape.circle),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 1; i <= 5; i++)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: selected == i,
+                            label: _moodWords[i - 1],
+                            excludeSemantics: true,
+                            onTap: () => onPick(i),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkResponse(
+                                radius: 32,
+                                focusColor: (selected == i ? Colors.white : _N.ink).withValues(alpha: .2),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  onPick(i);
+                                },
+                                child: Center(
+                                  child: TweenAnimationBuilder<Color?>(
+                                    tween: ColorTween(end: selected == i ? Colors.white : _N.ink),
+                                    duration: context.motion(Motion.fast),
+                                    builder: (_, c, _) => Icon(moodIcons[i - 1], size: 36, color: c),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 18),
+        Center(
+          child: AnimatedSwitcher(
+            duration: context.motion(Motion.fast),
+            child: Text(
+              selected == null ? 'Ketuk wajah yang paling pas' : _moodWords[selected! - 1],
+              key: ValueKey(selected),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: selected == null ? _N.muted : _N.ink),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================================
+// Hasil: tema dipilihkan
+// ======================================================================
+
+class _ResultStep extends StatefulWidget {
+  const _ResultStep({required this.store, required this.typeVoice, required this.onEnter});
+  final BeresStore store;
+  final BeresThemeId? typeVoice;
+  final void Function(Offset from) onEnter;
+
+  @override
+  State<_ResultStep> createState() => _ResultStepState();
+}
+
+class _ResultStepState extends State<_ResultStep> {
+  late final _pages = PageController(viewportFraction: .86, initialPage: widget.store.theme.index);
+  final _cta = GlobalKey();
+  bool _jumping = false; // abaikan halaman yang dilewati saat melompat lewat segmen
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _choose(BeresThemeId id) {
+    final store = widget.store;
+    if (store.theme == id) return;
+    store.chooseTheme(id);
+    // Gaya bahasa tetap ikut tipe yang dipilih; tema hanya mengubah tampilan.
+    if (widget.typeVoice != null) store.setVoice(widget.typeVoice!);
   }
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final store = widget.store;
+    final picked = widget.typeVoice != null;
+    final first = store.userName.trim().split(RegExp(r'\s+')).first;
     return Scaffold(
+      backgroundColor: k.bg,
       body: SafeArea(
         child: CenteredBody(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                  padding: const EdgeInsets.only(top: 28, bottom: 12),
                   children: [
-                    Text('Beres', style: k.display.copyWith(fontSize: 20, color: k.isDark ? k.primary : k.strong)),
-                    const SizedBox(height: 28),
-                    Text(
-                      'Pilih tema favoritmu',
-                      style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 34 : 28, height: 1.1, color: k.ink),
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Tema dan gaya bahasa bisa diganti kapan aja di Saya.', style: TextStyle(color: k.muted, fontSize: 14)),
-                    const SizedBox(height: 20),
-                    for (final id in BeresThemeId.values) ...[
-                      _Option(
-                        id: id,
-                        selected: store.theme == id,
-                        onTap: () {
-                          CelebrationLayer.of(context).clear();
-                          store.chooseTheme(id);
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    const SizedBox(height: 8),
-                    BeresCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: TextField(
-                        controller: _name,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.done,
-                        onChanged: store.setName,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          labelText: 'Nama kamu',
-                          hintText: 'Misal: Salsa Nabila',
-                          labelStyle: TextStyle(color: k.muted),
-                          hintStyle: TextStyle(color: k.muted),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    BeresCard(
-                      padding: const EdgeInsets.fromLTRB(6, 10, 14, 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: Text(BeresCopy.of(k.voice).tryIt, style: TextStyle(fontSize: 12, color: k.muted)),
+                          Text(
+                            picked ? 'Kayaknya kamu cocok sama' : 'Pilih ruangmu',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: k.muted),
                           ),
-                          Row(
-                            children: [
-                              BeresCheck(
-                                value: _tried,
-                                label: 'Minum segelas air',
-                                onChanged: (pos) {
-                                  setState(() => _tried = !_tried);
-                                  if (_tried) CelebrationLayer.of(context).burst(pos);
-                                },
-                              ),
-                              Text(
-                                'Minum segelas air',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  decoration: _tried ? TextDecoration.lineThrough : null,
-                                  color: _tried ? k.muted : k.ink,
+                          const SizedBox(height: 4),
+                          Semantics(
+                            header: true,
+                            liveRegion: true,
+                            child: AnimatedSwitcher(
+                              duration: context.motion(const Duration(milliseconds: 420)),
+                              switchInCurve: Motion.emphasized,
+                              layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                              transitionBuilder: (c, a) => FadeTransition(
+                                opacity: a,
+                                child: SlideTransition(
+                                  position: Tween(begin: const Offset(0, .25), end: Offset.zero).animate(a),
+                                  child: c,
                                 ),
                               ),
-                            ],
+                              child: Text(
+                                store.theme.label,
+                                key: ValueKey(store.theme),
+                                style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 72 : 60, height: 1.05, color: k.ink),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      height: 250,
+                      child: PageView(
+                        controller: _pages,
+                        onPageChanged: (i) {
+                          if (!_jumping) _choose(BeresThemeId.values[i]);
+                        },
+                        children: [for (final id in BeresThemeId.values) _SceneCard(id: id, active: id == store.theme)],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Segmented<BeresThemeId>(
+                            values: BeresThemeId.values,
+                            labels: [for (final id in BeresThemeId.values) id.label],
+                            selected: store.theme,
+                            onChanged: (id) {
+                              _choose(id);
+                              _jumping = true;
+                              _pages
+                                  .animateToPage(id.index, duration: context.motion(Motion.slide) + const Duration(milliseconds: 1), curve: Motion.emphasized)
+                                  .whenComplete(() => _jumping = false);
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            store.theme.blurb,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: k.ink),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Beres bakal ngobrol dengan gaya ${store.voice.voiceLabel.toLowerCase()}. Tema dan gaya bahasa bisa diganti kapan aja di Saya.',
+                            style: TextStyle(fontSize: 14, height: 1.4, color: k.muted),
                           ),
                         ],
                       ),
@@ -113,20 +784,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: k.strong,
-                      foregroundColor: k.onStrong,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
-                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 16),
-                    ),
-                    onPressed: store.finishOnboarding,
-                    child: const Text('Lanjut'),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: FilledButton(
+                  key: _cta,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: k.strong,
+                    foregroundColor: k.onStrong,
+                    padding: const EdgeInsets.symmetric(vertical: 17),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                   ),
+                  onPressed: () {
+                    final box = _cta.currentContext?.findRenderObject() as RenderBox?;
+                    widget.onEnter(box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero)));
+                  },
+                  child: Text(first.isEmpty ? 'Masuk ke Beres' : 'Yuk masuk, $first'),
                 ),
               ),
             ],
@@ -137,62 +809,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _Option extends StatelessWidget {
-  const _Option({required this.id, required this.selected, required this.onTap});
+/// Pemandangan tema; matahari (bulan di Midnight) terbit saat kartunya jadi pilihan.
+class _SceneCard extends StatelessWidget {
+  const _SceneCard({required this.id, required this.active});
   final BeresThemeId id;
-  final bool selected;
-  final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      button: true,
-      child: Material(
-        color: k.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(k.radius),
-          side: BorderSide(color: selected ? k.primary : k.line, width: 1.5),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(k.radius),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: selected ? k.primary : k.muted, width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: selected
-                      ? Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(color: k.primary, shape: BoxShape.circle),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(id.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                      Text(id.blurb, style: TextStyle(fontSize: 12, color: k.muted)),
-                    ],
-                  ),
-                ),
-                ThemeMark(id),
-              ],
-            ),
+    final t = BeresTokens.forId(id);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Semantics(
+        label: 'Pemandangan tema ${id.label}',
+        image: true,
+        excludeSemantics: true,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(max(16, t.radius)),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: active ? .8 : .15),
+            duration: context.motion(const Duration(milliseconds: 1600)),
+            curve: Motion.emphasized,
+            builder: (_, v, _) => CustomPaint(painter: LandscapePainter(t, progress: v)),
           ),
         ),
       ),

@@ -89,6 +89,43 @@ class BeresStore extends ChangeNotifier {
     setVoice(t);
   }
 
+  /// Awalan id tugas contoh bawaan (lihat `_seedId` di repository.dart).
+  static const demoIdPrefix = '00000000-0000-4000-8000-';
+
+  /// Bidang yang bisa dipilih saat profiling, dengan tugas pertama yang disiapkan untuk hari ini
+  /// dan list tujuannya (null = Inbox).
+  static const profileAreas = {
+    'kuliah': ('Kuliah', 'Cek tugas kuliah minggu ini', null),
+    'kerja': ('Kerja', 'Tulis 3 prioritas kerja hari ini', 'Kerja'),
+    'bisnis': ('Bisnis', 'Cek pesanan dan pembayaran masuk', null),
+    'konten': ('Konten', 'Catat 3 ide konten', null),
+    'rumah': ('Rumah', 'Beresin satu sudut rumah', 'Rumah'),
+    'selfcare': ('Self-care', 'Jalan kaki 15 menit', null),
+  };
+
+  /// Terapkan jawaban profiling: satu tugas pertama per bidang (maks. tiga) dan simpan jawabannya.
+  void applyProfile({required Set<String> areas, String? type}) {
+    // Kalau user sudah cerita kesibukannya, tugas contoh diganti tugas miliknya sendiri.
+    if (areas.isNotEmpty) {
+      for (final t in [..._tasks.where((t) => t.id.startsWith(demoIdPrefix))]) {
+        _remove(t.id);
+      }
+      // Mood contoh hari-hari lalu juga dibuang; yang tersisa hanya yang dia isi sendiri hari ini.
+      moods.removeWhere((d, _) => d != today);
+      _saveMoods();
+    }
+    for (final a in areas.take(3)) {
+      final p = profileAreas[a];
+      if (p == null) continue;
+      final list = p.$3 == null ? inbox : lists.where((l) => l.name == p.$3).firstOrNull ?? inbox;
+      final t = Task(id: newId(), listId: list.id, title: p.$2, dueDate: today, sortOrder: -3 + areas.toList().indexOf(a));
+      _tasks.add(t);
+      _sync(repo.upsert(t));
+    }
+    persist?.call('profile_v1', jsonEncode({'areas': areas.take(3).toList(), 'type': type}));
+    notifyListeners();
+  }
+
   void finishOnboarding() {
     onboarded = true;
     persist?.call('onboarded', 'true');

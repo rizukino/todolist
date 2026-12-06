@@ -255,8 +255,8 @@ class Segmented<T> extends StatelessWidget {
         children: [
           Positioned.fill(
             child: AnimatedAlign(
-              duration: context.motion(Motion.fast),
-              curve: Motion.emphasized,
+              duration: context.motion(Motion.slide),
+              curve: Motion.spring,
               alignment: Alignment(values.length == 1 ? 0 : -1 + 2 * values.indexOf(selected) / (values.length - 1), 0),
               child: FractionallySizedBox(
                 widthFactor: 1 / values.length,
@@ -274,14 +274,14 @@ class Segmented<T> extends StatelessWidget {
                   child: Semantics(
                     selected: v == selected,
                     button: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(k.pill ? 999 : 4),
                       onTap: () => onChanged(v),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         child: Center(
                           child: AnimatedDefaultTextStyle(
-                            duration: Motion.fast,
+                            duration: context.motion(Motion.fast),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
