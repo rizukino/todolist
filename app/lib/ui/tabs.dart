@@ -12,6 +12,7 @@ import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
 import 'home_screen.dart';
+import 'today.dart';
 import 'widgets.dart';
 
 TextStyle _title(BeresTokens k) => k.display.copyWith(color: k.ink, height: 1.08);
@@ -165,6 +166,21 @@ class _CalendarViewState extends State<CalendarView> {
               style: TextStyle(color: k.late, fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
+        if (!_day.isAfter(today))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: BeresCard(
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_day == today ? BeresCopy.of(k.voice).moodPrompt : 'Mood hari itu', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  MoodRow(store: store, day: _day),
+                ],
+              ),
+            ),
+          ),
         if (tasks.isEmpty) Text('Belum ada tugas di tanggal ini.', style: TextStyle(color: k.muted)),
         for (final t in tasks)
           Padding(
@@ -305,6 +321,23 @@ class FocusTimer extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Suara latar pilihan user. Untuk sekarang hanya tampilan; audionya menyusul.
+  String sound = 'hening';
+  void setSound(String s) {
+    sound = s;
+    notifyListeners();
+  }
+
+  /// Menit yang sudah dijalani di sesi ini (dibulatkan ke bawah).
+  int get elapsedMinutes => (Duration(minutes: minutes) - left).inSeconds ~/ 60;
+
+  /// Akhiri sesi sekarang. Waktu yang sudah dijalani tetap dicatat kalau minimal 1 menit.
+  void finishEarly() {
+    final m = elapsedMinutes, id = taskId;
+    stop();
+    if (m >= 1) onDone?.call(m, id);
+  }
+
   void setMinutes(int m) {
     if (active) return;
     minutes = m;
@@ -352,6 +385,15 @@ class FocusTimer extends ChangeNotifier {
   }
 }
 
+/// Suara latar di Fokus: (kunci, label, ikon).
+const focusSounds = [
+  ('hening', 'Hening', Icons.volume_off_rounded),
+  ('hujan', 'Hujan', Icons.water_drop_outlined),
+  ('hutan', 'Hutan', Icons.forest_outlined),
+  ('ombak', 'Ombak', Icons.waves_rounded),
+  ('kafe', 'Kafe', Icons.local_cafe_outlined),
+];
+
 class FocusView extends StatelessWidget {
   const FocusView({super.key, required this.store, required this.timer});
   final BeresStore store;
@@ -367,20 +409,28 @@ class FocusView extends StatelessWidget {
         final sessions = store.focus.where((f) => dateOnly(f.end) == today).toList().reversed.toList();
         final open = store.openTasks.take(12).toList();
         final selectedId = open.any((t) => t.id == timer.taskId) ? timer.taskId : null;
+        final task = selectedId == null ? null : store.byId(selectedId);
+        final big = BorderRadius.circular(k.controlRadius);
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
           children: [
             Text('Fokus', style: _title(k)),
             const SizedBox(height: 4),
-            Text('Satu tugas, satu sesi. Ponsel boleh ditaruh dulu.', style: TextStyle(color: k.muted)),
+            Text(
+              task == null ? 'Satu tugas, satu sesi. Ponsel boleh ditaruh dulu.' : 'Sedang dikerjakan: ${task.title}',
+              style: TextStyle(color: k.muted, height: 1.35),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 18),
             Center(
               child: SizedBox(
-                width: 230,
-                height: 230,
+                width: 260,
+                height: 260,
                 child: CustomPaint(
                   painter: _RingPainter(progress: timer.active ? timer.progress : 0, track: k.line, fill: k.primary, head: k.accent),
-                  child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(34),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Column(
@@ -388,9 +438,38 @@ class FocusView extends StatelessWidget {
                         children: [
                           Text(
                             timer.label,
-                            style: k.display.copyWith(fontSize: 52, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                            style: k.display.copyWith(fontSize: 50, color: k.ink, fontFeatures: const [FontFeature.tabularFigures()]),
                           ),
                           Text(timer.running ? 'Sedang fokus' : (timer.paused ? 'Dijeda' : 'Siap mulai'), style: TextStyle(color: k.muted, fontSize: 13)),
+                          const SizedBox(height: 12),
+                          // Tombol besar di tengah cincin: mulai, jeda, lanjut.
+                          Semantics(
+                            button: true,
+                            label: timer.running ? 'Jeda' : (timer.paused ? 'Lanjut' : 'Mulai fokus'),
+                            excludeSemantics: true,
+                            child: Material(
+                              color: k.strong,
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: timer.running ? timer.pause : timer.start,
+                                child: SizedBox(
+                                  width: 64,
+                                  height: 64,
+                                  child: AnimatedSwitcher(
+                                    duration: context.motion(Motion.fast),
+                                    transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                                    child: Icon(
+                                      timer.running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                      key: ValueKey(timer.running),
+                                      size: 34,
+                                      color: k.onStrong,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -400,7 +479,7 @@ class FocusView extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             AnimatedOpacity(
-              duration: Motion.fast,
+              duration: context.motion(Motion.fast),
               opacity: timer.active ? .45 : 1,
               child: IgnorePointer(
                 ignoring: timer.active,
@@ -433,42 +512,35 @@ class FocusView extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                if (timer.active) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: k.ink,
-                        side: BorderSide(color: k.line),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
-                      ),
-                      onPressed: timer.stop,
-                      child: const Text('Berhenti', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: k.strong,
-                      foregroundColor: k.onStrong,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
-                    ),
-                    onPressed: timer.running ? timer.pause : timer.start,
-                    child: Text(
-                      timer.running ? 'Jeda' : (timer.paused ? 'Lanjut' : 'Mulai fokus'),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                  ),
+            const SizedBox(height: 18),
+            SectionLabel('Suara latar'),
+            _SoundPicker(selected: timer.sound, onChanged: timer.setSound),
+            const SizedBox(height: 6),
+            Text('Audio menyusul. Untuk sekarang semua pilihan masih hening.', style: TextStyle(color: k.muted, fontSize: 12.5)),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: k.strong,
+                  foregroundColor: k.onStrong,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: big),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
                 ),
-              ],
+                onPressed: timer.active ? timer.finishEarly : timer.start,
+                icon: Icon(timer.active ? Icons.check_rounded : Icons.play_arrow_rounded, size: 20),
+                label: Text(timer.active ? (timer.elapsedMinutes >= 1 ? 'Selesai sesi (${timer.elapsedMinutes} menit)' : 'Selesai sesi') : 'Mulai fokus'),
+              ),
             ),
+            if (timer.active)
+              Center(
+                child: TextButton(
+                  onPressed: timer.stop,
+                  style: TextButton.styleFrom(foregroundColor: k.muted, minimumSize: const Size(44, 44)),
+                  child: const Text('Batalkan tanpa mencatat', style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
             const SizedBox(height: 22),
             SectionLabel('Hari ini', trailing: '${store.focusMinutesOn(today)} menit'),
             if (sessions.isEmpty) Text('Belum ada sesi fokus hari ini.', style: TextStyle(color: k.muted)),
@@ -479,7 +551,7 @@ class FocusView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   child: Row(
                     children: [
-                      Icon(Icons.timer_rounded, size: 18, color: k.primary),
+                      Icon(Icons.timer_rounded, size: 18, color: k.isDark ? k.primary : k.strong),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(f.taskTitle ?? 'Sesi fokus', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -490,6 +562,85 @@ class FocusView extends StatelessWidget {
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Lima pilihan suara dengan bayangan yang meluncur ke pilihan aktif.
+class _SoundPicker extends StatelessWidget {
+  const _SoundPicker({required this.selected, required this.onChanged});
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final idx = max(0, focusSounds.indexWhere((s) => s.$1 == selected));
+    final h = max(72.0, MediaQuery.textScalerOf(context).scale(12) * 1.5 + 50);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final slot = box.maxWidth / focusSounds.length;
+        const gap = 3.0;
+        return Container(
+          height: h,
+          decoration: BoxDecoration(
+            color: k.surface,
+            borderRadius: BorderRadius.circular(k.radius),
+            border: Border.all(color: k.line),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnimatedPositioned(
+                duration: context.motion(Motion.slide),
+                curve: Motion.spring,
+                left: slot * idx + gap,
+                width: slot - gap * 2,
+                top: gap,
+                bottom: gap,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(max(0, k.radius - gap))),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final (i, s) in focusSounds.indexed)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: i == idx,
+                        label: 'Suara ${s.$2}',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(k.radius),
+                          onTap: () => onChanged(s.$1),
+                          child: TweenAnimationBuilder<Color?>(
+                            tween: ColorTween(end: i == idx ? k.onStrong : k.muted),
+                            duration: context.motion(Motion.fast),
+                            builder: (_, c, _) => FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(s.$3, size: 22, color: c),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    s.$2,
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -893,6 +1044,8 @@ class MeView extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        MoodWeekCard(store: store),
         const SizedBox(height: 20),
         const SectionLabel('List'),
         ListsCard(store: store),

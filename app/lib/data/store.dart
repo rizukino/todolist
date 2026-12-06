@@ -32,6 +32,9 @@ class BeresStore extends ChangeNotifier {
   final List<Habit> habits = [];
   final List<FocusSession> focus = [];
 
+  /// Mood per hari: 1 (paling berat) sampai 5 (paling baik).
+  final Map<DateTime, int> moods = {};
+
   /// Task berulang yang dicentang -> id kejadian berikutnya yang dibuat, supaya bisa dibatalkan.
   final Map<String, String> _spawned = {};
 
@@ -215,8 +218,9 @@ class BeresStore extends ChangeNotifier {
   // ---------- Kebiasaan ----------
 
   /// Dipanggil sekali saat aplikasi dibuka, dengan isi yang tersimpan (null = belum pernah).
-  void loadExtras({String? habitsJson, String? focusJson}) {
+  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson}) {
     habits.clear();
+    _loadMoods(moodsJson);
     List<T>? decode<T>(String? raw, T Function(Map<String, dynamic>) f, String key) {
       if (raw == null) return null;
       try {
@@ -247,6 +251,44 @@ class BeresStore extends ChangeNotifier {
       ..addAll(savedFocus ?? const []);
     if (savedFocus == null && focusJson != null) {
       persist?.call('focus_v1', '[]');
+    }
+  }
+
+  // ---------- Mood ----------
+
+  int? moodOn(DateTime day) => moods[dateOnly(day)];
+
+  /// Catat mood [value] (1-5) untuk [day]; memilih mood yang sama lagi menghapusnya.
+  void setMood(DateTime day, int value) {
+    final d = dateOnly(day);
+    if (d.isAfter(today)) return; // mood belum bisa diisi untuk hari yang belum datang
+    moods[d] == value ? moods.remove(d) : moods[d] = value.clamp(1, 5);
+    _saveMoods();
+    notifyListeners();
+  }
+
+  void _saveMoods() => persist?.call('moods_v1', jsonEncode({for (final e in moods.entries) e.key.toIso8601String().substring(0, 10): e.value}));
+
+  void _loadMoods(String? raw) {
+    moods.clear();
+    if (raw == null) {
+      // Pengguna lama (sudah onboarding) mulai dengan catatan kosong: jangan karang mood yang tak pernah dia isi.
+      if (onboarded) return;
+      // Pengguna baru: contoh beberapa hari terakhir supaya baris minggu langsung hidup; hari ini dibiarkan kosong.
+      final d = today;
+      for (final (back, v) in [(1, 4), (2, 3), (3, 5), (4, 2), (6, 4)]) {
+        moods[d.subtract(Duration(days: back))] = v;
+      }
+      _saveMoods();
+      return;
+    }
+    try {
+      for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries) {
+        final v = e.value;
+        if (v is int && v >= 1 && v <= 5) moods[DateTime.parse(e.key)] = v;
+      }
+    } catch (_) {
+      persist?.call('moods_v1_rusak', raw);
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:beres/data/store.dart';
 import 'package:beres/theme/beres_theme.dart';
 import 'package:beres/ui/celebration.dart';
 import 'package:beres/ui/home_screen.dart';
+import 'package:beres/ui/tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,7 +28,7 @@ void main() {
     await tester.tap(find.text('Kalender'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
-    final month = find.text('Desember 2026');
+    final month = find.descendant(of: find.byType(CalendarView), matching: find.text('Desember 2026'));
     expect(month, findsOneWidget);
     expect(tester.getTopLeft(month).dx, greaterThan(oldX + 100)); // masih di kanan
     expect(tester.getTopLeft(find.text('Selamat Sore')).dx, lessThan(oldX)); // bergeser ke kiri

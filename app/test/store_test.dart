@@ -87,6 +87,31 @@ void main() {
     expect(store.daysLate(store.todayTasks.first), 1);
   });
 
+  test('mood: tersimpan per hari, ketuk lagi untuk menghapus, hari depan ditolak, data rusak dicadangkan', () {
+    final saved = <String, String>{};
+    final s = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => saved[k] = v)..loadExtras(moodsJson: '{"2026-12-01":2}');
+    expect(s.moodOn(DateTime(2026, 12, 1, 18)), 2);
+    s.setMood(now, 4);
+    expect(s.moodOn(now), 4);
+    expect(saved['moods_v1'], contains('"2026-12-05":4'));
+    s.setMood(now, 4);
+    expect(s.moodOn(now), isNull);
+    s.setMood(DateTime(2026, 12, 6), 5);
+    expect(s.moodOn(DateTime(2026, 12, 6)), isNull);
+
+    final fresh = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => saved[k] = v)..loadExtras();
+    expect(fresh.moods, isNotEmpty); // contoh untuk pengguna baru
+    final upgraded = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => saved[k] = v)
+      ..onboarded = true
+      ..loadExtras();
+    expect(upgraded.moods, isEmpty); // pengguna lama tidak diberi mood karangan
+
+    final broken = <String, String>{};
+    final b = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => broken[k] = v)..loadExtras(moodsJson: '{"x":');
+    expect(b.moods, isEmpty);
+    expect(broken['moods_v1_rusak'], '{"x":');
+  });
+
   test('kalau Supabase gagal dibuka, pakai data di perangkat', () async {
     final repo = FallbackRepository(_Broken(), InMemoryRepository(clock: () => now));
     final s = BeresStore(repo, clock: () => now);

@@ -9,6 +9,7 @@ import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
 import 'celebration.dart';
 import 'tabs.dart';
+import 'today.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 
@@ -26,6 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _add = TextEditingController();
   final _addFocus = FocusNode();
   final _timer = FocusTimer();
+  late final _day = ValueNotifier<DateTime>(widget.store.today);
 
   @override
   void initState() {
@@ -46,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _add.dispose();
     _addFocus.dispose();
     _timer.dispose();
+    _day.dispose();
     super.dispose();
   }
 
@@ -55,7 +58,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _addFocus.requestFocus();
       return;
     }
-    widget.store.addQuick(v);
+    // Di Hari ini, tugas baru masuk ke tanggal yang sedang dilihat di baris minggu.
+    widget.store.addQuick(v, day: _tab == 0 ? _day.value : null);
     _add.clear();
   }
 
@@ -99,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: KeyedSubtree(
                           key: ValueKey(_tab),
                           child: switch (_tab) {
-                            0 => _TodayView(store: store),
+                            0 => TodayView(store: store, day: _day, onGo: _go),
                             1 => CalendarView(store: store),
                             2 => FocusView(store: store, timer: _timer),
                             3 => HabitsView(store: store),
@@ -388,68 +392,6 @@ Future<void> editName(BuildContext context, BeresStore store) async {
       ),
     ),
   );
-}
-
-class _TodayView extends StatelessWidget {
-  const _TodayView({required this.store});
-  final BeresStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
-    final copy = BeresCopy.of(k.voice);
-    final tasks = store.todayTasks;
-    final done = tasks.where((t) => t.done).length;
-    final now = store.today;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-      children: [
-        Text(
-          '${hariNama[now.weekday - 1]}, ${now.day} ${bulanNama[now.month - 1]}',
-          style: TextStyle(fontSize: 12.5, color: k.muted, fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 4),
-        // Judul layar = sapaan. Ketuk untuk mengisi atau mengganti nama.
-        Semantics(
-          button: true,
-          hint: 'Ganti nama',
-          child: GestureDetector(
-            onTap: () => editName(context, store),
-            child: Text(store.greeting.replaceFirst(', ', ',\n'), style: k.display.copyWith(color: k.ink, height: 1.08)),
-          ),
-        ),
-        if (store.userName.trim().isEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => editName(context, store),
-              style: TextButton.styleFrom(
-                foregroundColor: k.isDark ? k.primary : k.strong,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(44, 40),
-                alignment: Alignment.centerLeft,
-              ),
-              child: const Text('+ Isi namamu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            ),
-          ),
-        const SizedBox(height: 16),
-        if (tasks.isEmpty)
-          BeresCard(
-            padding: const EdgeInsets.all(18),
-            child: Text(copy.emptyToday, style: const TextStyle(fontWeight: FontWeight.w600)),
-          )
-        else ...[
-          ProgressSignature(done: done, total: tasks.length),
-          const SizedBox(height: 14),
-          for (final t in tasks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: TaskTile(store: store, task: t),
-            ),
-        ],
-      ],
-    );
-  }
 }
 
 /// Semua list dengan jumlah tugas yang belum selesai (di tab Saya).

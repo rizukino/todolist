@@ -49,7 +49,7 @@ Future<void> main() async {
     ..voice = themes[await read('gender')] ?? theme
     ..onboarded = await read('onboarded') == 'true'
     ..userName = await read('name') ?? ''
-    ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'));
+    ..loadExtras(habitsJson: await read('habits_v1'), focusJson: await read('focus_v1'), moodsJson: await read('moods_v1'));
   runApp(BeresApp(store: store));
   await store.load();
 }

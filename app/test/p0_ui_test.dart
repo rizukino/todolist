@@ -39,7 +39,8 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
 
-    // Buka detail task pertama.
+    // Buka detail task pertama (gulir dulu: di atasnya ada baris minggu dan kartu rencana).
+    await tester.scrollUntilVisible(find.text(target.title), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text(target.title));
     await tester.pumpAndSettle();
     expect(find.byType(TaskDetailScreen), findsOneWidget);
@@ -177,7 +178,7 @@ void main() {
 
     // Verifikasi kontras tema C-4 & H-5.
     expect(buildTheme(BeresThemeId.tangguh).snackBarTheme.actionTextColor, const Color(0xFF0B4DB8));
-    expect(BeresTokens.forId(BeresThemeId.kalem).strong, const Color(0xFF4B6E53));
+    expect(BeresTokens.forId(BeresThemeId.kalem).strong, const Color(0xFF23402F));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
   });
