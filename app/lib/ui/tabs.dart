@@ -80,7 +80,7 @@ class _CalendarViewState extends State<CalendarView> {
         BeresCard(
           padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
           child: AnimatedSwitcher(
-            duration: Motion.fast,
+            duration: context.motion(Motion.fast),
             switchInCurve: Motion.emphasized,
             transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
             child: Column(
@@ -115,7 +115,7 @@ class _CalendarViewState extends State<CalendarView> {
                           width: 38,
                           height: 38,
                           child: AnimatedOpacity(
-                            duration: Motion.fast,
+                            duration: context.motion(Motion.fast),
                             opacity: inMonth ? 1 : 0,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
@@ -202,7 +202,7 @@ class _CalendarViewState extends State<CalendarView> {
         onTap: () => setState(() => _day = d),
         child: Center(
           child: AnimatedContainer(
-            duration: Motion.fast,
+            duration: context.motion(Motion.fast),
             curve: Motion.emphasized,
             width: 38,
             height: 38,
@@ -217,7 +217,7 @@ class _CalendarViewState extends State<CalendarView> {
               clipBehavior: Clip.none,
               children: [
                 AnimatedDefaultTextStyle(
-                  duration: Motion.fast,
+                  duration: context.motion(Motion.fast),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: isToday || sel ? FontWeight.w700 : FontWeight.w500,
@@ -517,23 +517,24 @@ class FocusView extends StatelessWidget {
             _SoundPicker(selected: timer.sound, onChanged: timer.setSound),
             const SizedBox(height: 6),
             Text('Audio menyusul. Untuk sekarang semua pilihan masih hening.', style: TextStyle(color: k.muted, fontSize: 12.5)),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: k.strong,
-                  foregroundColor: k.onStrong,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: big),
-                  textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+            // Tombol lebar hanya muncul selama sesi berjalan; memulai cukup dari tombol di tengah cincin.
+            if (timer.active) ...[
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: k.strong,
+                    foregroundColor: k.onStrong,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: big),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+                  ),
+                  onPressed: timer.finishEarly,
+                  icon: const Icon(Icons.check_rounded, size: 20),
+                  label: Text(timer.elapsedMinutes >= 1 ? 'Selesai sesi (${timer.elapsedMinutes} menit)' : 'Selesai sesi'),
                 ),
-                onPressed: timer.active ? timer.finishEarly : timer.start,
-                icon: Icon(timer.active ? Icons.check_rounded : Icons.play_arrow_rounded, size: 20),
-                label: Text(timer.active ? (timer.elapsedMinutes >= 1 ? 'Selesai sesi (${timer.elapsedMinutes} menit)' : 'Selesai sesi') : 'Mulai fokus'),
               ),
-            ),
-            if (timer.active)
               Center(
                 child: TextButton(
                   onPressed: timer.stop,
@@ -541,6 +542,7 @@ class FocusView extends StatelessWidget {
                   child: const Text('Batalkan tanpa mencatat', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),
+            ],
             const SizedBox(height: 22),
             SectionLabel('Hari ini', trailing: '${store.focusMinutesOn(today)} menit'),
             if (sessions.isEmpty) Text('Belum ada sesi fokus hari ini.', style: TextStyle(color: k.muted)),
@@ -789,7 +791,7 @@ class _HabitCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             AnimatedContainer(
-                              duration: Motion.fast,
+                              duration: context.motion(Motion.fast),
                               curve: Motion.emphasized,
                               height: 8,
                               margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -1022,7 +1024,7 @@ class MeView extends StatelessWidget {
                             const SizedBox(height: 3),
                             TweenAnimationBuilder<double>(
                               tween: Tween(begin: 0, end: counts[i] / top),
-                              duration: const Duration(milliseconds: 600),
+                              duration: context.motion(const Duration(milliseconds: 600)),
                               curve: Motion.emphasized,
                               builder: (_, v, _) => Container(
                                 height: max(4, 56 * v),

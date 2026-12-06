@@ -244,7 +244,7 @@ class WeekStrip extends StatelessWidget {
               final slot = box.maxWidth / 7;
               const gap = 3.0;
               final ts = MediaQuery.textScalerOf(context);
-              final h = max(68.0, ts.scale(11.5) * 1.45 + ts.scale(17) * 1.45 + 22);
+              final h = max(68.0, ts.scale(11.5) * 1.45 + ts.scale(17) * 1.45 + 26);
               return SizedBox(
                 height: h,
                 child: Stack(
@@ -309,7 +309,7 @@ class _DayCell extends StatelessWidget {
     final mood = store.moodOn(day);
     final open = store.hasOpenTasksOn(day);
     final fg = selected ? k.onStrong : k.ink;
-    final sub = selected ? k.onStrong.withValues(alpha: .85) : k.muted;
+    final sub = selected ? k.onStrong : k.muted;
     return Semantics(
       button: true,
       selected: selected,
@@ -326,13 +326,13 @@ class _DayCell extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedDefaultTextStyle(
-                duration: Motion.fast,
+                duration: context.motion(Motion.fast),
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: sub, fontFamily: DefaultTextStyle.of(context).style.fontFamily),
                 child: Text(_hariPendek[day.weekday - 1]),
               ),
               const SizedBox(height: 2),
               AnimatedDefaultTextStyle(
-                duration: Motion.fast,
+                duration: context.motion(Motion.fast),
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
@@ -344,9 +344,9 @@ class _DayCell extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               SizedBox(
-                height: 12,
+                height: 16,
                 child: mood != null
-                    ? Icon(moodIcons[mood - 1], size: 12, color: selected ? k.onStrong : _textStrong(k))
+                    ? Icon(moodIcons[mood - 1], size: 16, color: selected ? k.onStrong : _textStrong(k))
                     : Center(
                         child: Container(
                           width: 4,
@@ -384,7 +384,12 @@ class ScenePlanCard extends StatelessWidget {
     final ratio = total == 0 ? 0.0 : done / total;
     final isToday = day == store.today;
     final title = isToday ? 'Rencana hari ini' : 'Rencana ${hariNama[day.weekday - 1]}, ${day.day} ${bulanNama[day.month - 1]}';
-    final summary = total == 0 ? 'Belum ada tugas' : copy.progress(done, total);
+    // Kalimat penyemangat hanya untuk hari ini; hari lain cukup hitungannya.
+    final summary = total == 0
+        ? 'Belum ada tugas'
+        : isToday
+        ? copy.progress(done, total)
+        : '$done dari $total tugas selesai';
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -919,7 +924,7 @@ class MoodCard extends StatelessWidget {
               child: Text(
                 mood == null ? 'Ketuk wajah yang paling pas' : copy.moods[mood - 1],
                 key: ValueKey(mood),
-                style: TextStyle(color: soft, fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(color: k.onStrong, fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -1048,12 +1053,11 @@ class MoodWeekCard extends StatelessWidget {
       return days.length < 2 ? -1 : days.fold(0, (a, d) => a + store.doneOn(d)) / days.length;
     }
 
-    final good = avgDone((m) => m >= 4), low = avgDone((m) => m <= 2);
+    // Pembanding: hari ber-mood baik vs hari lain yang mood-nya juga dicatat.
+    final good = avgDone((m) => m >= 4), other = avgDone((m) => m < 4);
     String fmt(double v) => v.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '').replaceAll('.', ',');
-    final insight = good >= 0 && low >= 0
-        ? 'Di hari mood-mu baik, rata-rata ${fmt(good)} tugas beres. Di hari berat, ${fmt(low)}.'
-        : good >= 0
-        ? 'Di hari mood-mu baik, rata-rata ${fmt(good)} tugas beres.'
+    final insight = good >= 0 && other >= 0 && good + other > 0
+        ? 'Di hari mood-mu baik, rata-rata ${fmt(good)} tugas beres. Di hari lain, ${fmt(other)}.'
         : 'Catat mood beberapa hari lagi untuk melihat kaitannya dengan tugasmu.';
     return BeresCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),

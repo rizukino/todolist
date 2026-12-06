@@ -247,3 +247,17 @@ Dipicu saat task dicentang; versi besar saat semua beres. Dimatikan penuh bila "
 - **Don't** memakai bentuk pil di Tangguh.
 - **Don't** memakai merah alarm atau kalimat menghakimi untuk task yang lewat tenggat.
 - **Don't** menambah bayangan pada kartu atau elemen aplikasi.
+
+## Tampilan Hari ini (versi mood)
+
+Urutan dari atas: sapaan dengan font display + avatar inisial (wajah mood hari ini di sudut, membuka Saya); baris minggu Sen–Min (bayangan `strong` meluncur, titik tugas atau wajah mood di bawah angka, panah dan geser untuk pindah minggu, tombol "Hari ini" kalau sedang melihat hari lain); kartu rencana (pemandangan dilukis kode, kalimat `BeresCopy.hero`, tombol "Mulai fokus" ke tab Fokus, judul rencana, persen, bar; Midnight memakai bar per ruas); tugas sebagai garis waktu (lingkaran centang tersambung garis `line`, jam tabular di kanan); kartu mood berisi `strong` dengan lima wajah dan lingkaran `onStrong` yang meluncur; kutipan harian dari `BeresCopy.quotes` di latar `tertiary` tipis. Tambah cepat di tab ini masuk ke tanggal yang dipilih di baris minggu.
+
+Pemandangan per tema: Sakura langit persik dengan bukit merah muda dan kelopak; Midnight langit malam berbintang, bulan sabit, garis cahaya oranye di cakrawala; Matcha langit krem, bukit hijau berlapis dengan kabut dan baris kebun teh.
+
+## Fokus
+
+Cincin 260 px dengan waktu (font display), status, dan tombol bulat besar mulai/jeda di tengah (satu-satunya tombol mulai). Selama sesi muncul tombol lebar "Selesai sesi (N menit)" yang mencatat menit yang sudah jalan, dan "Batalkan tanpa mencatat". Pilihan suara latar (Hening, Hujan, Hutan, Ombak, Kafe) memakai bayangan meluncur; audionya belum ada dan layar mengatakannya terus terang.
+
+## Mood
+
+Disimpan di `moods_v1` sebagai peta tanggal ke nilai 1–5. Tampil di baris minggu, kartu mood Hari ini, Kalender (baris lima wajah untuk hari terpilih yang tidak di masa depan), dan kartu "Mood 7 hari" di Saya yang membandingkan rata-rata tugas beres di hari ber-mood baik dengan hari lain.

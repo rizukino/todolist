@@ -1,6 +1,6 @@
 ---
 name: Beres
-description: To-do list personal dengan tiga tema (Mekar, Tangguh, Kalem) yang menata ulang seluruh aplikasi, bukan sekadar mengganti aksen.
+description: To-do list personal dengan tiga tema (Sakura, Midnight, Matcha; di kode mekar, tangguh, kalem) dan mood harian yang menata ulang seluruh aplikasi, bukan sekadar mengganti aksen.
 colors:
   mekar-bg: "#FFF4F3"
   mekar-surface: "#FFFFFF"
@@ -24,17 +24,17 @@ colors:
   tangguh-tertiary: "#7FD1C7"
   tangguh-line: "#26344F"
   tangguh-late: "#FF7A1A"
-  kalem-bg: "#ECEFE8"
-  kalem-surface: "#F9F9F5"
-  kalem-ink: "#22302A"
-  kalem-muted: "#5C6B61"
-  kalem-primary: "#5E8066"
-  kalem-strong: "#567A5E"
-  kalem-on-strong: "#FFFFFF"
-  kalem-accent: "#E3A93E"
-  kalem-tertiary: "#C9B89A"
-  kalem-line: "#DAE0D4"
-  kalem-late: "#8A5F0E"
+  kalem-bg: "#F2EEE6"
+  kalem-surface: "#FBF9F4"
+  kalem-ink: "#1C2A21"
+  kalem-muted: "#586459"
+  kalem-primary: "#3F6B4E"
+  kalem-strong: "#23402F"
+  kalem-on-strong: "#F4F1EA"
+  kalem-accent: "#E6A566"
+  kalem-tertiary: "#C9D4C0"
+  kalem-line: "#E1DCD0"
+  kalem-late: "#8A5A12"
 typography:
   display-mekar:
     fontFamily: "Fraunces, serif"
@@ -50,11 +50,11 @@ typography:
     lineHeight: 1
     letterSpacing: "-0.01em"
   display-kalem:
-    fontFamily: "Plus Jakarta Sans, sans-serif"
-    fontSize: "2.1rem"
-    fontWeight: 700
-    lineHeight: 1
-    letterSpacing: "-0.03em"
+    fontFamily: "Gloock, serif"
+    fontSize: "2.25rem"
+    fontWeight: 400
+    lineHeight: 1.06
+    letterSpacing: "-0.01em"
   headline:
     fontFamily: "Plus Jakarta Sans, sans-serif"
     fontSize: "1.3rem"
@@ -78,10 +78,10 @@ typography:
 rounded:
   mekar: "22px"
   tangguh: "6px"
-  kalem: "14px"
+  kalem: "20px"
   check-mekar: "50%"
   check-tangguh: "3px"
-  check-kalem: "8px"
+  check-kalem: "50%"
   pill: "999px"
 spacing:
   xs: "4px"
@@ -130,9 +130,9 @@ components:
 <!-- impeccable:design-map -->
 Name: Beres
 Colors: primary: mekar-primary #E5527A; secondary: mekar-accent #FFC2A1; tertiary: mekar-tertiary #CDB8F0; neutral: mekar-bg #FFF4F3; primary: mekar-strong #CC3762; primary: tangguh-primary #3C8CFF (+27 more in the sidecar)
-Fonts: Fraunces (display-mekar); Barlow Condensed (display-tangguh); Plus Jakarta Sans (display-kalem, headline, title, body, label)
+Fonts: Fraunces (display-mekar); Barlow Condensed (display-tangguh); Gloock (display-kalem); Plus Jakarta Sans (headline, title, body, label)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 22px
-Radius: mekar 22px, tangguh 6px, kalem 14px, check-mekar 50%, check-tangguh 3px, check-kalem 8px, pill 999px
+Radius: mekar 22px, tangguh 6px, kalem 20px, check-mekar 50%, check-tangguh 3px, check-kalem 50%, pill 999px
 North Star: "Satu Aplikasi, Tiga Watak"
 Rules:
 - The Strong-for-Text Rule. Teks dan isian tombol memakai `*-strong`, bukan `*-primary`.
@@ -141,6 +141,9 @@ Rules:
 - The Tabular Numbers Rule. Jam, tanggal, dan angka stepper memakai angka tabular.
 - The Flat Card Rule. Kartu, chip, dan baris tidak pernah berbayang; pisahkan dengan tona dan garis 1px.
 - The No-Pill-in-Tangguh Rule. Di Tangguh tidak ada bentuk pil; semua tombol, chip, dan segmen memakai sudut tema.
+- The Shared Slide Rule. Pilihan (tab bar, baris minggu, kalender, mood, suara latar, segmen) ditandai satu bayangan yang meluncur (`Motion.slide` + `Motion.spring`); warna isi berganti dengan `Motion.fast`; semua durasi lewat `context.motion`.
+- The Drawn Scene Rule. Gambar di kartu rencana dilukis kode (`LandscapePainter`), bukan foto; matahari (bulan di Midnight) naik seiring tugas beres.
+- The Honest Mood Rule. Mood dicatat per hari (1 berat sampai 5 baik) dengan ikon wajah Material, bukan emoji; pengguna lama tidak diberi mood contoh; wawasan hanya tampil kalau ada pembandingnya.
 Don't:
 - Don't membuat satu tampilan default yang hanya diganti warna aksennya.
 - Don't memakai font display tema untuk isi, tombol, atau label.
@@ -152,4 +155,5 @@ Do:
 - Do pakai `*-strong` untuk teks dan isian tombol; `*-primary` untuk grafis dan centang.
 - Do beri setiap tema tanda tangan progres dan selebrasinya sendiri.
 - Do hormati "kurangi gerakan": tanpa transisi, tanpa partikel.
+- Do pakai `onStrong` penuh (tanpa transparansi) untuk teks kecil di atas isian `strong`, supaya kontras tetap 4.5:1 di Sakura dan Midnight.
 Full: .impeccable/design-full.md (read a section when you need its detail)
