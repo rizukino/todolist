@@ -335,4 +335,19 @@ void stepTests() {
       Nudge.jalan,
     );
   });
+
+  test('store: hitung langkah saat tertutup menyala bawaan, hasil layanan masuk per hari', () async {
+    final (s, written) = await _store();
+    s.enableSteps();
+    expect(s.stepsBackground, isTrue);
+    final t = s.today, kemarin = t.subtract(const Duration(days: 1));
+    String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+    s.applyStepDays({iso(kemarin): 6400, iso(t): 1210, '2999-01-01': 5});
+    expect(s.bodyOn(kemarin).steps, 6400);
+    expect(s.bodyOn(t).steps, 1210);
+    s.setStepsBackground(false);
+    final (r, _) = await _store(saved: {'steps_v1': written['steps_v1']!, 'body_v1': written['body_v1']!});
+    expect(r.stepsBackground, isFalse);
+    expect(r.bodyOn(kemarin).steps, 6400);
+  });
 }

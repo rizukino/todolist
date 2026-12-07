@@ -148,7 +148,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        steps?.stop()
+        steps?.detach()
         releasePlayer()
         super.onDestroy()
     }

@@ -185,5 +185,12 @@ class ReminderReceiver : BroadcastReceiver() {
 class ReminderBoot : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Reminders.armAll(context)
+        // Hitung langkah yang menyala sebelum HP dimatikan ikut menyala lagi.
+        if (StepService.enabled(context)) {
+            try {
+                StepService.start(context, 0)
+            } catch (_: Exception) {
+            }
+        }
     }
 }

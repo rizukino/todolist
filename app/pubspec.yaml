@@ -1,7 +1,7 @@
 name: beres
 description: "Beres: to-do list dengan tiga tema (Mekar, Tangguh, Kalem)."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.3.1+4
 
 environment:
   sdk: ^3.14.0

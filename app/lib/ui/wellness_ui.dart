@@ -305,7 +305,7 @@ class _Steps extends StatelessWidget {
         ],
       );
     }
-    return Row(
+    final count = Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
@@ -321,6 +321,33 @@ class _Steps extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(steps == null ? 'Buka lagi sebentar lagi.' : 'langkah, perkiraan dari sensor HP', style: TextStyle(color: k.muted, fontSize: 12.5)),
+        ),
+      ],
+    );
+    if (!store.stepsOn || !store.stepsAvailable) return count;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        count,
+        MergeSemantics(
+          child: InkWell(
+            onTap: () => store.setStepsBackground(!store.stepsBackground),
+            borderRadius: BorderRadius.circular(k.controlRadius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      store.stepsBackground ? 'Juga saat Beres tertutup (ada notifikasi kecil)' : 'Hanya saat Beres terbuka',
+                      style: TextStyle(color: k.muted, fontSize: 12.5, height: 1.3),
+                    ),
+                  ),
+                  Switch(value: store.stepsBackground, onChanged: store.setStepsBackground),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );

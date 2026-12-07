@@ -14,8 +14,10 @@ Future<bool> requestSteps() => platform.request();
 /// Total langkah dari sensor sejak HP dinyalakan, atau null.
 Future<double?> readSteps() => platform.read();
 
-/// Selama aplikasi terbuka dan hitung langkah menyala, sensor didengarkan terus sehingga angkanya naik saat berjalan.
-/// Saat aplikasi ditutup ke belakang, pendengarnya dilepas (hemat baterai).
+/// Hitung langkah di Android:
+/// - "saat tertutup" menyala (bawaan): layanan latar dengan notifikasi kecil menghitung terus; aplikasi mengambil
+///   hasil per hari setiap dibuka dan menerima angka baru selama terbuka.
+/// - dimatikan: sensor hanya didengarkan selama Beres terbuka.
 class StepSync with WidgetsBindingObserver {
   StepSync(this.store) {
     WidgetsBinding.instance.addObserver(this);
@@ -23,8 +25,8 @@ class StepSync with WidgetsBindingObserver {
     _init();
   }
   final BeresStore store;
-  bool _live = false;
-  bool _foreground = true;
+  bool _live = false, _bg = false, _foreground = true, _busy = false, _again = false;
+  (bool, bool)? _seen;
   double? _pending;
   Timer? _flush;
 
@@ -33,21 +35,58 @@ class StepSync with WidgetsBindingObserver {
     await _sync();
   }
 
-  /// Dinyalakan dari kartu Badan: mulai mendengarkan tanpa menunggu aplikasi dibuka ulang.
+  /// Hitung langkah dinyalakan/dimatikan atau pilihan "saat tertutup" diganti: sesuaikan tanpa menunggu.
   void _onStore() {
-    if (store.stepsOn && !_live && _foreground) _sync();
+    final now = (store.stepsOn, store.stepsBackground);
+    if (now == _seen) return;
+    _seen = now;
+    _sync();
   }
 
   Future<void> _sync() async {
-    if (!store.stepsAvailable || !store.stepsOn || !_foreground) return;
-    if (_live) return;
-    _live = true;
-    final ok = await platform.start(_onReading);
-    if (!ok) {
-      _live = false;
-      final r = await readSteps();
-      if (r != null) store.recordSteps(r);
+    if (!store.stepsAvailable) return;
+    if (_busy) {
+      _again = true; // ada perubahan saat sedang menyesuaikan: ulangi setelah selesai
+      return;
     }
+    _busy = true;
+    try {
+      _seen = (store.stepsOn, store.stepsBackground);
+      final wantBg = store.stepsOn && store.stepsBackground;
+      if (!wantBg && _bg) {
+        await platform.bgStop();
+        _bg = false;
+      }
+      if (wantBg) {
+        store.applyStepDays(await platform.bgHistory());
+        if (!_bg) {
+          await _stopLive();
+          _bg = await platform.bgStart(store.body[store.today]?.steps ?? 0, (d, n) => store.applyStepDays({d: n}));
+        }
+        if (_bg) return;
+      }
+      if (store.stepsOn && _foreground && !_live) {
+        _live = true;
+        if (!await platform.start(_onReading)) {
+          _live = false;
+          final r = await readSteps();
+          if (r != null) store.recordSteps(r);
+        }
+      }
+    } finally {
+      _busy = false;
+      if (_again) {
+        _again = false;
+        _sync();
+      }
+    }
+  }
+
+  Future<void> _stopLive() async {
+    _write();
+    if (!_live) return;
+    _live = false;
+    await platform.stop();
   }
 
   // Simpan paling sering tiap 3 detik; sensor bisa mengirim banyak pembacaan saat berjalan.
@@ -71,11 +110,7 @@ class StepSync with WidgetsBindingObserver {
       _sync();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       _foreground = false;
-      _write();
-      if (_live) {
-        _live = false;
-        platform.stop();
-      }
+      _stopLive();
     }
   }
 }

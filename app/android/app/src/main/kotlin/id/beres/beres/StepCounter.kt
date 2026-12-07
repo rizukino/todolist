@@ -30,6 +30,7 @@ class StepCounter(private val activity: Activity, messenger: BinaryMessenger) {
     private var live: SensorEventListener? = null
 
     init {
+        StepService.listener = { date, steps -> channel.invokeMethod("day", mapOf("date" to date, "steps" to steps)) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "available" -> result.success(sensor() != null)
@@ -37,6 +38,23 @@ class StepCounter(private val activity: Activity, messenger: BinaryMessenger) {
                 "request" -> request(result)
                 "read" -> read(result)
                 "start" -> result.success(start())
+                "bgStart" -> {
+                    if (sensor() == null || !granted()) {
+                        result.success(false)
+                    } else {
+                        try {
+                            StepService.start(activity, call.argument<Int>("seed") ?: 0)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
+                "bgStop" -> {
+                    StepService.stop(activity)
+                    result.success(null)
+                }
+                "bgHistory" -> result.success(StepService.history(activity))
                 "stop" -> {
                     stop()
                     result.success(null)
@@ -61,6 +79,12 @@ class StepCounter(private val activity: Activity, messenger: BinaryMessenger) {
         // Batching maksimal 10 detik supaya hemat baterai; nilai awal datang segera setelah terpasang.
         sensors.registerListener(l, s, SensorManager.SENSOR_DELAY_NORMAL, 10_000_000)
         return true
+    }
+
+    /** Activity ditutup: lepas sensor dan berhenti menerima kabar dari layanan latar. */
+    fun detach() {
+        StepService.listener = null
+        stop()
     }
 
     fun stop() {

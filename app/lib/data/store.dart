@@ -48,6 +48,9 @@ class BeresStore extends ChangeNotifier {
   /// Langkah kaki: sensornya ada di HP ini (diisi StepSync), user sudah menyalakannya, dan pembacaan terakhir.
   bool stepsAvailable = false;
   bool stepsOn = false;
+
+  /// Hitung juga saat Beres tertutup (Android, dengan notifikasi kecil yang menetap). Menyala bersama hitung langkah.
+  bool stepsBackground = true;
   StepLog? _stepLog;
 
   /// Pengingat badan (makan, minum air, tidur) dan apakah izin notifikasi sudah pernah diminta.
@@ -692,15 +695,39 @@ class BeresStore extends ChangeNotifier {
     updateBody(today, (b) => b.steps = steps);
   }
 
-  void _saveSteps() => persist?.call('steps_v1', jsonEncode({'on': stepsOn, 'log': ?_stepLog?.toJson()}));
+  void setStepsBackground(bool v) {
+    stepsBackground = v;
+    _saveSteps();
+    notifyListeners();
+  }
+
+  /// Langkah per hari dari layanan hitung langkah ('2026-12-07' -> 4210).
+  void applyStepDays(Map<String, int> days) {
+    var changed = false;
+    for (final e in days.entries) {
+      final d = DateTime.tryParse(e.key);
+      if (d == null || d.isAfter(today)) continue;
+      final b = body[dateOnly(d)];
+      if (b?.steps == e.value) continue;
+      (body[dateOnly(d)] ??= BodyDay()).steps = e.value;
+      changed = true;
+    }
+    if (!changed) return;
+    _saveBody();
+    notifyListeners();
+  }
+
+  void _saveSteps() => persist?.call('steps_v1', jsonEncode({'on': stepsOn, 'bg': stepsBackground, 'log': ?_stepLog?.toJson()}));
 
   void _loadSteps(String? raw) {
     stepsOn = false;
+    stepsBackground = true;
     _stepLog = null;
     if (raw == null) return;
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       stepsOn = m['on'] == true;
+      stepsBackground = m['bg'] != false;
       if (m['log'] is Map<String, dynamic>) _stepLog = StepLog.fromJson(m['log'] as Map<String, dynamic>);
     } catch (_) {}
   }
