@@ -12,7 +12,6 @@ import '../domain/task.dart';
 import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
 import '../theme/copy.dart';
-import '../theme/sayings.dart';
 import 'celebration.dart';
 import 'home_screen.dart';
 import 'streak_ui.dart';
@@ -293,15 +292,7 @@ class _TodayHero extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 14),
-                  IgnorePointer(
-                    child: ExcludeSemantics(
-                      child: Text(
-                        sayingFor(day),
-                        style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 24 : 19, height: 1.1, color: k.ink.withValues(alpha: .86)),
-                      ),
-                    ),
-                  ),
+                  // Kutipan disembunyikan sementara; tempat ini nanti untuk cuaca.
                   const SizedBox(height: 14),
                   ValueListenableBuilder<String?>(
                     valueListenable: focusLabel ?? const _NoLabel(),

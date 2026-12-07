@@ -174,21 +174,6 @@ class _CalendarViewState extends State<CalendarView> {
               style: TextStyle(color: k.late, fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
-        if (!_day.isAfter(today))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: BeresCard(
-              padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_day == today ? BeresCopy.of(k.voice).moodPrompt : 'Mood hari itu', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                  const SizedBox(height: 4),
-                  MoodRow(store: store, day: _day),
-                ],
-              ),
-            ),
-          ),
         if (tasks.isEmpty) Text('Belum ada tugas di tanggal ini.', style: TextStyle(color: k.muted)),
         for (final t in tasks)
           Padding(
