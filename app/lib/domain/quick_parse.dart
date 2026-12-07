@@ -46,7 +46,7 @@ class QuickParse {
     if (reminders.isNotEmpty) ('reminder', reminders.length == 1 ? reminders.single.chipLabel : '${reminders.length} pengingat'),
     if (priority == Priority.high) ('priority', 'Penting'),
     if (priority == Priority.low) ('priority', 'Santai'),
-    if (steps.isNotEmpty) ('steps', '${steps.length} langkah'),
+    if (steps.isNotEmpty) ('steps', '${steps.length} detail'),
     if (listName != null) ('list', '#$listName'),
   ];
 
@@ -419,6 +419,18 @@ class TaskDraft {
   final String? listName;
   final String notes;
 
+  TaskDraft copyWith({String? title, DateTime? dueDate, int? minutes, bool clearMinutes = false, String? listName, String? notes}) => TaskDraft(
+    title: title ?? this.title,
+    steps: steps,
+    dueDate: dueDate ?? this.dueDate,
+    minutes: clearMinutes ? null : (minutes ?? this.minutes),
+    reminders: reminders,
+    priority: priority,
+    repeat: repeat,
+    listName: listName ?? this.listName,
+    notes: notes ?? this.notes,
+  );
+
   /// Ringkasan untuk pratinjau saat mengetik, sama seperti [QuickParse.chipItems].
   List<(String, String)> chipItems(DateTime today) => QuickParse(
     title: title,
@@ -515,6 +527,21 @@ const _verbs = {
   'temui',
   'ketemu',
   'cicil',
+  'masuk',
+  'laundry',
+  'londri',
+  'jemur',
+  'kontrol',
+  'periksa',
+  'potong',
+  'tukar',
+  'tarik',
+  'nabung',
+  'ganti',
+  'pasang',
+  'balikin',
+  'pinjam',
+  'pinjem',
 };
 
 /// Kata yang tidak dipakai untuk menebak topik judul.
@@ -686,7 +713,7 @@ String summarize(List<String> items, {String? listName}) {
 /// - Kalimat pengingat dengan sasaran sendiri ("ingetin aku 10 menit sebelum jam 5 untuk jemput anak") jadi tugas sendiri.
 /// - Daftar dengan kata kerja ("mau cek A, B, C, kontak X") jadi langkah yang ringkas, judulnya diringkas.
 /// - Langkah dari bidang berbeda ([listFor] menebak list tiap langkah) dipisah jadi tugas per list.
-List<TaskDraft> understand(String input, DateTime now, {String? Function(String text)? listFor}) {
+List<TaskDraft> understand(String input, DateTime now, {String? Function(String text)? listFor, List<TaskRef> known = const []}) {
   final text = normalizeChat(input).trim();
   if (text.isEmpty) return const [];
   final today = dateOnly(now);
@@ -698,7 +725,7 @@ List<TaskDraft> understand(String input, DateTime now, {String? Function(String 
       .toList();
 
   final extra = <TaskDraft>[];
-  final main = <String>[];
+  var main = <String>[];
   final mainReminders = <ReminderOffset>{};
   for (final c in clauses) {
     if (clauses.length > 1 && remindRe.hasMatch(c)) {
@@ -727,10 +754,120 @@ List<TaskDraft> understand(String input, DateTime now, {String? Function(String 
     }
   }
 
+  // Cerita, bukan tugas ("Aku suka kebab."): disimpan di catatan, tidak jadi judul.
+  final chatter = <String>[];
+  if (main.length > 1) {
+    final talk = main.where(_isChatter).toList();
+    if (talk.length < main.length) {
+      chatter.addAll(talk);
+      main = main.where((c) => !_isChatter(c)).toList();
+    }
+  }
+
+  // Beberapa kalimat yang masing-masing aksi sendiri ("Beli kebab jam 5. Terus ambil laundry") jadi tugas masing-masing,
+  // kecuali kalimatnya membentuk satu daftar ("Masuk kerja. Antara lain cek A, cek B").
+  final groups = <String>[];
+  if (main.length > 1 && parseQuick(main.join(' '), now).steps.isEmpty && main.skip(1).every((c) => _verbOf(_stripLead(c)) != null)) {
+    groups.addAll(main.map(_stripLead));
+  } else if (main.isNotEmpty) {
+    groups.add(_stripLead(main.join(' ')));
+  }
+
   final drafts = <TaskDraft>[];
-  if (main.isNotEmpty) {
-    final mainText = main.join(' ');
-    final p = parseQuick(mainText, now);
+  DateTime? carryDate;
+  for (final (gi, g) in groups.indexed) {
+    final made = _draftsFor(g, now, listFor: listFor, extra: extra, reminders: gi == 0 ? mainReminders : const {});
+    for (final d in made) {
+      drafts.add(d.dueDate == null && carryDate != null ? d.copyWith(dueDate: carryDate) : d);
+    }
+    carryDate ??= made.map((d) => d.dueDate).whereType<DateTime>().firstOrNull;
+  }
+  if (chatter.isNotEmpty && drafts.isNotEmpty) {
+    final d = drafts.first;
+    drafts[0] = d.copyWith(notes: [if (d.notes.isNotEmpty) d.notes, ...chatter].join('\n'));
+  }
+
+  // "... setelah beli kebab": jadwal (dan list, kalau belum ketebak) mengikuti tugas yang disebut.
+  final all = [...drafts, ...extra];
+  for (var i = 0; i < all.length; i++) {
+    final d = all[i];
+    final m = RegExp(r'^(.+?)\s+(setelah|sesudah|sehabis|habis|abis|sebelum)\s+(.+)$', caseSensitive: false).firstMatch(d.title);
+    if (m == null) continue;
+    final ref = _findRef(m[3]!, [
+      for (final (j, o) in all.indexed)
+        if (j != i) (title: o.title, dueDate: o.dueDate, minutes: o.minutes, listName: o.listName),
+      ...known,
+    ]);
+    if (ref == null) continue;
+    final before = m[2]!.toLowerCase() == 'sebelum';
+    final mins = d.minutes ?? (ref.minutes == null ? null : (ref.minutes! + (before ? -30 : 30)).clamp(0, 24 * 60 - 1));
+    all[i] = d.copyWith(
+      title: _cap(_clean(m[1]!)),
+      dueDate: ref.dueDate ?? d.dueDate,
+      minutes: mins,
+      listName: d.listName ?? ref.listName,
+      clearMinutes: mins == null,
+    );
+  }
+  return all;
+}
+
+/// Tugas yang sudah ada (atau yang baru ditulis), untuk "setelah X" / "sebelum X".
+typedef TaskRef = ({String title, DateTime? dueDate, int? minutes, String? listName});
+
+TaskRef? _findRef(String phrase, List<TaskRef> refs) {
+  Set<String> words(String x) => {
+    for (final m in RegExp(r'[a-z0-9-]{3,}').allMatches(x.toLowerCase()))
+      if (!_stop.contains(m[0])) m[0]!,
+  };
+  final want = words(phrase);
+  if (want.isEmpty) return null;
+  TaskRef? best;
+  var bestScore = 0.0;
+  for (final r in refs) {
+    final have = words(r.title);
+    final hit = want.intersection(have).length;
+    final score = hit / want.length;
+    if (hit > 0 && score >= .6 && score > bestScore) {
+      best = r;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/// Kata sambung dan niat di depan kalimat: "terus sama sekalian ambil laundry" -> "ambil laundry".
+String _stripLead(String c) {
+  final out = c.trim().replaceFirst(
+    RegExp(
+      r'^(?:(?:terus|trus|lalu|kemudian|sama|sekalian|juga|dan|abis\s+itu|habis\s+itu|setelah\s+itu|nanti(?!\s+(?:pagi|siang|sore|malam))|aku|saya|gue|gw|mau|akan|harus|perlu|ingin|kudu|bakal)[\s,]+)+',
+      caseSensitive: false,
+    ),
+    '',
+  );
+  return out.isEmpty ? c.trim() : out;
+}
+
+/// Kalimat cerita tanpa aksi dan tanpa jadwal: "Aku suka kebab.", "Soalnya lagi pengen."
+bool _isChatter(String c) {
+  final t = c.trim();
+  if (!RegExp(r'^(?:aku|saya|gue|gw|soalnya|karena|kayaknya|btw|lagi|pokoknya)\b', caseSensitive: false).hasMatch(t)) return false;
+  if (RegExp(r'[a-z]+', caseSensitive: false).allMatches(t).any((m) => _verbs.contains(m[0]!.toLowerCase()) && m[0]!.toLowerCase() != 'ke')) return false;
+  final p = parseQuick(t, DateTime(2000));
+  return p.minutes == null && p.dueDate == null && p.reminders.isEmpty;
+}
+
+List<TaskDraft> _draftsFor(
+  String mainText,
+  DateTime now, {
+  required String? Function(String text)? listFor,
+  required List<TaskDraft> extra,
+  required Set<ReminderOffset> reminders,
+}) {
+  final drafts = <TaskDraft>[];
+  final p = parseQuick(mainText, now);
+  final mainReminders = reminders;
+  {
     var title = p.title;
     var steps = [for (final s in p.steps) _cap(_compress(s))];
     var summarized = false;
@@ -797,5 +934,5 @@ List<TaskDraft> understand(String input, DateTime now, {String? Function(String 
       if (title.isNotEmpty || steps.isNotEmpty) drafts.add(draft(title.isEmpty ? steps.removeAt(0) : title, steps, list, withNotes: true));
     }
   }
-  return [...drafts, ...extra];
+  return drafts;
 }

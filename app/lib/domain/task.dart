@@ -109,12 +109,11 @@ List<Task> sortForToday(Iterable<Task> tasks, DateTime today) {
   return list;
 }
 
-/// Isi daftar di dalam task: barang kalau belanja, langkah untuk yang lain.
-({String list, String item}) itemWords(Task t) => RegExp(r'belanja|beli|pasar|grocer', caseSensitive: false).hasMatch(t.title)
-    ? (list: 'Daftar belanja', item: 'barang')
-    : (list: 'Langkah', item: 'langkah');
+/// Isi daftar di dalam task disebut "detail": bisa rincian kegiatan, bisa barang yang dibeli.
+({String list, String item}) itemWords(Task t) => (list: 'Detail', item: 'detail');
 
-bool isShopping(Task t) => itemWords(t).item == 'barang';
+/// Tugas belanja: detailnya boleh berharga ("Gula 1 kg 18rb") dan totalnya ditampilkan.
+bool isShopping(Task t) => RegExp(r'belanja|beli|pasar|grocer', caseSensitive: false).hasMatch(t.title);
 
 /// Total harga barang yang sudah diberi harga.
 int shoppingTotal(Task t) => t.subtasks.fold(0, (a, s) => a + (s.price ?? 0));

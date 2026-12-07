@@ -115,12 +115,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   String? _tidyHint(Task t) {
     if (t.subtasks.isNotEmpty) return null;
     final store = widget.store;
-    final drafts = understand(t.title, DateTime.now(), listFor: (s) => store.guessList(parseQuick(s, DateTime.now()), s)?.name);
+    final drafts = store.read(t.title, except: t);
     if (drafts.length > 1) return 'Rapikan jadi ${drafts.length} ${_noun()}';
     final d = drafts.firstOrNull;
     if (d == null || d.steps.isEmpty) return null;
     final list = t.listId == store.inbox.id ? d.listName : null;
-    return 'Rapikan jadi ${d.steps.length} langkah${list == null ? '' : ' di $list'}';
+    return 'Rapikan jadi ${d.steps.length} detail${list == null ? '' : ' di $list'}';
   }
 
   String _noun() => BeresTokens.of(context).voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
@@ -137,7 +137,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         SnackBar(
           persist: false,
 
-          content: Text(extra.isEmpty ? 'Dirapikan: ${t.subtasks.length} langkah' : 'Dirapikan jadi ${extra.length + 1} ${_noun()}'),
+          content: Text(extra.isEmpty ? 'Dirapikan: ${t.subtasks.length} detail' : 'Dirapikan jadi ${extra.length + 1} ${_noun()}'),
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () {
@@ -223,6 +223,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                   Navigator.pop(ctx);
                 },
               ),
+            ListTile(
+              leading: Icon(Icons.add_rounded, color: k.isDark ? k.primary : k.strong),
+              title: Text(
+                'List baru',
+                style: TextStyle(fontWeight: FontWeight.w700, color: k.isDark ? k.primary : k.strong),
+              ),
+              onTap: () async {
+                Navigator.pop(ctx);
+                final name = await askListName(context);
+                if (name == null || !mounted) return;
+                t.listId = widget.store.addList(name).id;
+                _save();
+              },
+            ),
           ],
         ),
       ),
@@ -417,7 +431,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                           WidgetsBinding.instance.addPostFrameCallback((_) => _stepFocus.requestFocus());
                         },
                         icon: const Icon(Icons.add_rounded, size: 20),
-                        label: Text(shopping ? 'Tambah barang' : 'Tambah langkah'),
+                        label: const Text('Tambah detail'),
                         style: TextButton.styleFrom(
                           foregroundColor: ink,
                           minimumSize: const Size(44, 44),
@@ -497,7 +511,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                             style: const TextStyle(fontSize: 14.5),
                             decoration: InputDecoration(
                               border: InputBorder.none,
-                              hintText: shopping ? 'Tambah barang, misal: Gula 1 kg 18rb' : 'Tambah langkah',
+                              hintText: shopping ? 'Tambah detail, misal: Gula 1 kg 18rb' : 'Tambah detail',
                               hintStyle: TextStyle(color: k.muted),
                             ),
                             textInputAction: TextInputAction.next,

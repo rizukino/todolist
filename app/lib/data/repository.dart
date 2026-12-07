@@ -27,7 +27,21 @@ abstract class TaskRepository {
   Future<(List<TaskList>, List<Task>)> load();
   Future<void> upsert(Task task);
   Future<void> delete(String taskId);
+
+  /// Simpan list (baru atau ganti nama). [order] = urutannya di daftar list.
+  Future<void> saveList(TaskList list, int order);
+
+  /// Hapus list. Tugasnya sudah dipindah ke Inbox oleh pemanggil.
+  Future<void> deleteList(String listId);
 }
+
+Map<String, dynamic> listToJson(TaskList l) => {'id': l.id, 'name': l.name, 'color': l.color.name, 'inbox': l.isInbox};
+TaskList listFromJson(Map<String, dynamic> m) => TaskList(
+  id: m['id'] as String,
+  name: m['name'] as String,
+  color: ListColor.values.asNameMap()[m['color'] as String? ?? ''] ?? ListColor.primary,
+  isInbox: m['inbox'] as bool? ?? false,
+);
 
 /// Dipakai saat Supabase belum dikonfigurasi, dan untuk tes. Berisi contoh dari mockup.
 class InMemoryRepository implements TaskRepository {
@@ -40,7 +54,7 @@ class InMemoryRepository implements TaskRepository {
     const lists = [
       TaskList(id: 'inbox', name: 'Inbox', color: ListColor.muted, isInbox: true),
       TaskList(id: 'kerja', name: 'Kerja', color: ListColor.primary),
-      TaskList(id: 'rumah', name: 'Rumah', color: ListColor.accent),
+      TaskList(id: 'rumah', name: 'Pribadi', color: ListColor.accent),
       TaskList(id: 'keluarga', name: 'Keluarga', color: ListColor.tertiary),
       TaskList(id: 'urusan', name: 'Urusan', color: ListColor.muted),
     ];
@@ -104,6 +118,12 @@ class InMemoryRepository implements TaskRepository {
 
   @override
   Future<void> delete(String taskId) async {}
+
+  @override
+  Future<void> saveList(TaskList list, int order) async {}
+
+  @override
+  Future<void> deleteList(String listId) async {}
 }
 
 /// Menyimpan ke Supabase (lihat supabase/migrations). RLS membatasi baris ke pemiliknya.
@@ -151,6 +171,18 @@ class SupabaseRepository implements TaskRepository {
       final inbox = TaskList(id: newId(), name: 'Inbox', color: ListColor.muted, isInbox: true);
       await client.from('lists').insert({'id': inbox.id, 'owner_id': uid, 'name': inbox.name, 'color': 'muted', 'is_inbox': true});
       lists = [inbox];
+    }
+    // Akun yang belum pernah punya list selain Inbox (termasuk yang sudah dihapus) mendapat Kerja dan Pribadi,
+    // supaya tulisan "rapat klien" / "jemput anak" punya tujuan. List yang pernah dihapus tidak dibuat lagi.
+    if (lists.every((l) => l.isInbox)) {
+      final ever = await client.from('lists').select('id').eq('is_inbox', false).limit(1);
+      if (ever.isEmpty) {
+        final made = [TaskList(id: newId(), name: 'Kerja', color: ListColor.primary), TaskList(id: newId(), name: 'Pribadi', color: ListColor.accent)];
+        await client.from('lists').insert([
+          for (final (i, l) in made.indexed) {'id': l.id, 'owner_id': uid, 'name': l.name, 'color': l.color.name, 'sort_order': i + 1, 'is_inbox': false},
+        ]);
+        lists = [...lists, ...made];
+      }
     }
     _inboxId = lists.where((l) => l.isInbox).firstOrNull?.id ?? lists.first.id;
     final rows = await client.from('tasks').select('*, subtasks(*)').isFilter('deleted_at', null);
@@ -229,6 +261,26 @@ class SupabaseRepository implements TaskRepository {
     await client.from('tasks').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', taskId);
   });
 
+  @override
+  Future<void> saveList(TaskList l, int order) async {
+    final uid = await _ensureUid();
+    await client.from('lists').upsert({
+      'id': l.id,
+      'owner_id': uid,
+      'name': l.name,
+      'color': l.color.name,
+      'sort_order': order,
+      'is_inbox': l.isInbox,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteList(String listId) async {
+    await _ensureUid();
+    await client.from('lists').update({'archived_at': DateTime.now().toUtc().toIso8601String()}).eq('id', listId).eq('is_inbox', false);
+  }
+
   Task _fromRow(Map<String, dynamic> r) {
     final remMap = ReminderOffset.values.asNameMap();
     final subs = [
@@ -266,7 +318,8 @@ class LocalRepository implements TaskRepository {
   final SharedPreferencesAsync prefs;
   final Map<String, Task> _tasks = {};
   Future<void> _chain = Future.value();
-  static const _key = 'tasks_v1';
+  static const _key = 'tasks_v1', _listsKey = 'lists_v1';
+  List<TaskList> _lists = [];
 
   /// Naikkan setiap kali contoh tugas diubah. Perangkat yang sudah menyimpan contoh versi lama
   /// ikut diperbarui saat dibuka; contoh yang sudah diubah atau dihapus pengguna tidak disentuh.
@@ -274,7 +327,16 @@ class LocalRepository implements TaskRepository {
 
   @override
   Future<(List<TaskList>, List<Task>)> load() async {
-    final (lists, seed) = await InMemoryRepository().load();
+    var (lists, seed) = await InMemoryRepository().load();
+    // List yang diatur sendiri (tambah, ganti nama, hapus); belum pernah diatur = list bawaan.
+    try {
+      final savedLists = await prefs.getString(_listsKey);
+      if (savedLists != null) {
+        final parsed = [for (final m in jsonDecode(savedLists) as List) listFromJson(m as Map<String, dynamic>)];
+        if (parsed.any((l) => l.isInbox)) lists = parsed;
+      }
+    } catch (_) {}
+    _lists = [...lists];
     var raw = await prefs.getString(_key);
     List<Task>? saved;
     if (raw != null) {
@@ -359,6 +421,19 @@ class LocalRepository implements TaskRepository {
     await _flush();
   }
 
+  @override
+  Future<void> saveList(TaskList list, int order) async {
+    final i = _lists.indexWhere((l) => l.id == list.id);
+    i < 0 ? _lists.insert(order.clamp(0, _lists.length), list) : _lists[i] = list;
+    await prefs.setString(_listsKey, jsonEncode([for (final l in _lists) listToJson(l)]));
+  }
+
+  @override
+  Future<void> deleteList(String listId) async {
+    _lists.removeWhere((l) => l.id == listId && !l.isInbox);
+    await prefs.setString(_listsKey, jsonEncode([for (final l in _lists) listToJson(l)]));
+  }
+
   Future<void> _flush() {
     final next = _chain.then((_) => prefs.setString(_key, jsonEncode([for (final t in _tasks.values) taskToJson(t)])));
     _chain = next.then((_) {}, onError: (_) {});
@@ -435,6 +510,12 @@ class FallbackRepository implements TaskRepository {
 
   @override
   Future<void> delete(String taskId) => _active.delete(taskId);
+
+  @override
+  Future<void> saveList(TaskList list, int order) => _active.saveList(list, order);
+
+  @override
+  Future<void> deleteList(String listId) => _active.deleteList(listId);
 }
 
 /// Supabase dengan salinan di perangkat. Setiap perubahan langsung ditulis ke salinan, lalu
@@ -489,6 +570,31 @@ class SyncedRepository implements TaskRepository {
 
   @override
   Future<void> delete(String taskId) => _write(taskId, null);
+
+  /// List ditulis ke salinan dulu, lalu ke Supabase. Kalau gagal (offline), salinan tetap benar;
+  /// list belum ikut antrean kirim ulang.
+  @override
+  Future<void> saveList(TaskList list, int order) => _enqueue(() async {
+    final i = _lists.indexWhere((l) => l.id == list.id);
+    i < 0 ? _lists.insert(order.clamp(0, _lists.length), list) : _lists[i] = list;
+    await _saveCache();
+    try {
+      await cloud.saveList(list, order).timeout(timeout);
+    } catch (e) {
+      debugPrint('Beres: list belum tersimpan di Supabase: $e');
+    }
+  });
+
+  @override
+  Future<void> deleteList(String listId) => _enqueue(() async {
+    _lists.removeWhere((l) => l.id == listId && !l.isInbox);
+    await _saveCache();
+    try {
+      await cloud.deleteList(listId).timeout(timeout);
+    } catch (e) {
+      debugPrint('Beres: hapus list belum sampai ke Supabase: $e');
+    }
+  });
 
   Future<void> _write(String id, Task? t) => _enqueue(() async {
     t == null ? _tasks.remove(id) : _tasks[id] = t;
@@ -548,7 +654,7 @@ class SyncedRepository implements TaskRepository {
         _lists = [];
         for (final l in (m['lists'] as List? ?? const [])) {
           try {
-            _lists.add(_listFromJson(l as Map<String, dynamic>));
+            _lists.add(listFromJson(l as Map<String, dynamic>));
           } catch (_) {}
         }
         _tasks.clear();
@@ -576,7 +682,7 @@ class SyncedRepository implements TaskRepository {
       .setString(
         _cacheKey,
         jsonEncode({
-          'lists': [for (final l in _lists) _listToJson(l)],
+          'lists': [for (final l in _lists) listToJson(l)],
           'tasks': [for (final t in _tasks.values) taskToJson(t)],
         }),
       )
@@ -585,12 +691,4 @@ class SyncedRepository implements TaskRepository {
 
   Future<void> _savePending() =>
       prefs.setString(_pendingKey, jsonEncode({for (final e in _pending.entries) e.key: e.value == null ? null : taskToJson(e.value!)})).catchError((_) {});
-
-  static Map<String, dynamic> _listToJson(TaskList l) => {'id': l.id, 'name': l.name, 'color': l.color.name, 'inbox': l.isInbox};
-  static TaskList _listFromJson(Map<String, dynamic> m) => TaskList(
-    id: m['id'] as String,
-    name: m['name'] as String,
-    color: ListColor.values.asNameMap()[m['color'] as String? ?? ''] ?? ListColor.primary,
-    isInbox: m['inbox'] as bool? ?? false,
-  );
 }

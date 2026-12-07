@@ -10,7 +10,7 @@ void main() {
     final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
     await store.load();
     final kerja = store.lists.firstWhere((l) => l.name == 'Kerja');
-    final rumah = store.lists.firstWhere((l) => l.name == 'Rumah');
+    final rumah = store.lists.firstWhere((l) => l.name == 'Pribadi');
 
     final t = store.addQuick('Masuk kerja jam 8 teng. antara lain cek meta ads, cek konten hari ini, dan cek jadwal shooting');
     expect(t.title, 'Masuk kerja');
@@ -21,7 +21,7 @@ void main() {
     expect(store.addQuick('rapat klien jam 10').listId, kerja.id); // kata lazim untuk Kerja
     expect(store.addQuick('cuci piring').listId, rumah.id);
     expect(store.addQuick('baca buku').listId, store.inbox.id);
-    expect(store.addQuick('ke bank, masuk ke list rumah').listId, rumah.id);
+    expect(store.addQuick('ke bank, masuk ke list pribadi').listId, rumah.id);
     final belanja = store.addQuick('belanja bulanan: telur 28rb, susu, roti');
     expect(belanja.subtasks.first.title, 'Telur');
     expect(belanja.subtasks.first.price, 28000);
@@ -49,7 +49,7 @@ void main() {
     final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
     await store.load();
     final kerja = store.lists.firstWhere((l) => l.name == 'Kerja');
-    final rumah = store.lists.firstWhere((l) => l.name == 'Rumah');
+    final rumah = store.lists.firstWhere((l) => l.name == 'Pribadi');
     const kalimat =
         'Jam 6 sore, ntr mau ngecek daftar konten yg mau diupload, konten yg mau diedit, jadwal shooting di eastcoating, '
         'kontak vendor meta ads, benerin meta ads, dan terakhir jemput anak2';
@@ -102,5 +102,39 @@ void main() {
     undo();
     expect(store.openTasks.length, before);
     expect(old.subtasks, isEmpty);
+  });
+
+  test('kalimat cerita ke catatan, "setelah X" ikut jadwal X, list Pribadi bisa diatur', () async {
+    final now = DateTime(2026, 12, 7, 9);
+    final store = BeresStore(InMemoryRepository(clock: () => now), clock: () => now)..loadExtras();
+    await store.load();
+    final pribadi = store.lists.firstWhere((l) => l.name == 'Pribadi');
+
+    final kebab = store.addText('Beli kebab di deket rumah jam 5 sore').single;
+    expect(kebab.listId, pribadi.id);
+    expect(kebab.dueMinutes, 17 * 60);
+    final laundry = store.addText('Aku suka kebab. terus sama sekalian ambil laundry setelah beli kebab').single;
+    expect(laundry.title, 'Ambil laundry');
+    expect(laundry.listId, pribadi.id);
+    expect(laundry.dueMinutes, 17 * 60 + 30, reason: '30 menit setelah beli kebab');
+    expect(laundry.notes, 'Aku suka kebab.');
+
+    // Dalam satu ketikan juga jalan, tanggalnya ikut.
+    final both = store.addText('Beli martabak besok jam 7 malam. terus sekalian ambil paket setelah beli martabak');
+    expect(both.map((t) => t.title), ['Beli martabak', 'Ambil paket']);
+    expect(both.last.dueDate, DateTime(2026, 12, 8));
+    expect(both.last.dueMinutes, 19 * 60 + 30);
+
+    // Atur list: tambah, ganti nama, hapus (tugasnya pindah ke Inbox).
+    final kuliah = store.addList('Kuliah');
+    expect(store.addList('kuliah').id, kuliah.id, reason: 'nama sama tidak dobel');
+    final tugas = store.addText('kerjain makalah #kuliah').single;
+    expect(tugas.listId, kuliah.id);
+    store.renameList(kuliah, 'Kampus');
+    expect(store.listOf(tugas).name, 'Kampus');
+    store.deleteList(store.listOf(tugas));
+    expect(store.lists.any((l) => l.name == 'Kampus'), isFalse);
+    expect(store.listOf(tugas).isInbox, isTrue);
+    expect(store.byId(tugas.id), isNotNull);
   });
 }

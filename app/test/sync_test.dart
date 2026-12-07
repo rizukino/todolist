@@ -10,6 +10,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 /// Supabase pura-pura yang bisa dibuat "tanpa sinyal".
 class _Cloud implements TaskRepository {
+  @override
+  Future<void> saveList(TaskList list, int order) async {}
+
+  @override
+  Future<void> deleteList(String listId) async {}
+
   bool online = true;
   final lists = [const TaskList(id: 'l1', name: 'Inbox', isInbox: true)];
   final tasks = <String, Task>{};

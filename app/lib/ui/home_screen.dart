@@ -423,9 +423,7 @@ class _WriteSheetState extends State<_WriteSheet> {
     final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
     final today = widget.store.today;
     final store = widget.store;
-    final drafts = _c.text.trim().isEmpty
-        ? const <TaskDraft>[]
-        : understand(_c.text, DateTime.now(), listFor: (s) => store.guessList(parseQuick(s, DateTime.now()), s)?.name);
+    final drafts = _c.text.trim().isEmpty ? const <TaskDraft>[] : store.read(_c.text);
     // Satu tugas: ringkasan seperti biasa. Beberapa tugas: tiap tugas dengan judul ringkasnya.
     final preview = drafts.length == 1 ? drafts.single.chipItems(today) : const <(String, String)>[];
     _c.mark = k.isDark ? k.primary : k.strong;
@@ -650,6 +648,28 @@ class ListsCard extends StatelessWidget {
                 ),
               ),
             ),
+          InkWell(
+            onTap: () async {
+              final name = await askListName(context);
+              if (name != null) store.addList(name);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: k.line)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.add_rounded, size: 20, color: k.isDark ? k.primary : k.strong),
+                  const SizedBox(width: 8),
+                  Text(
+                    'List baru',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: k.isDark ? k.primary : k.strong),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -665,16 +685,52 @@ class ListTasksScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     return Scaffold(
-      appBar: AppBar(backgroundColor: k.bg, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(
+        backgroundColor: k.bg,
+        surfaceTintColor: Colors.transparent,
+        actions: [
+          if (!list.isInbox)
+            PopupMenuButton<String>(
+              tooltip: 'Atur list',
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (v) async {
+                final now = store.lists.where((l) => l.id == list.id).firstOrNull ?? list;
+                if (v == 'rename') {
+                  final name = await askListName(context, initial: now.name);
+                  if (name != null) store.renameList(now, name);
+                } else {
+                  final n = store.tasksIn(list.id).length;
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text('Hapus list ${now.name}?'),
+                      content: Text(n == 0 ? 'List ini kosong.' : '$n tugas di dalamnya pindah ke Inbox, tidak ikut terhapus.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+                        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hapus list')),
+                      ],
+                    ),
+                  );
+                  if (ok == true && context.mounted) {
+                    store.deleteList(now);
+                    Navigator.pop(context);
+                  }
+                }
+              },
+              itemBuilder: (_) => const [PopupMenuItem(value: 'rename', child: Text('Ganti nama')), PopupMenuItem(value: 'delete', child: Text('Hapus list'))],
+            ),
+        ],
+      ),
       body: CenteredBody(
         child: ListenableBuilder(
           listenable: store,
           builder: (context, _) {
             final tasks = sortForToday(store.tasksIn(list.id), store.today);
+            final name = store.lists.where((l) => l.id == list.id).firstOrNull?.name ?? list.name;
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
-                Text(list.name, style: k.display.copyWith(color: k.ink)),
+                Text(name, style: k.display.copyWith(color: k.ink)),
                 const SizedBox(height: 16),
                 if (tasks.isEmpty) Text('Belum ada task di list ini.', style: TextStyle(color: k.muted)),
                 for (final t in tasks)

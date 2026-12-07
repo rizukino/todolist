@@ -56,8 +56,8 @@ void main() {
   });
 
   test('tambah cepat masuk Inbox untuk hari ini', () {
-    final t = store.addQuick('  Beli pulpen ');
-    expect(t.title, 'Beli pulpen');
+    final t = store.addQuick('  Baca buku ');
+    expect(t.title, 'Baca buku');
     expect(store.listOf(t).isInbox, isTrue);
     expect(dateOnly(t.dueDate!), DateTime(2026, 12, 5));
   });
@@ -78,9 +78,9 @@ void main() {
     );
     expect(store.greeting, 'Selamat Pagi, Salsa Nabila');
     final belanja = store.todayTasks.firstWhere((t) => t.title == 'Belanja mingguan');
-    expect(itemWords(belanja).list, 'Daftar belanja');
+    expect(isShopping(belanja), isTrue);
     expect(belanja.subtasks, hasLength(6));
-    expect(itemWords(store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim'))).item, 'langkah');
+    expect(itemWords(store.todayTasks.firstWhere((t) => t.title.startsWith('Kirim'))).item, 'detail');
   });
 
   test('lewat tenggat dihitung dalam hari', () {
@@ -163,6 +163,12 @@ void main() {
 
 /// Repository yang memuat ulang isi store lain (seperti membuka aplikasi lagi).
 class _Fixed implements TaskRepository {
+  @override
+  Future<void> saveList(TaskList list, int order) async {}
+
+  @override
+  Future<void> deleteList(String listId) async {}
+
   _Fixed(this.from);
   final BeresStore from;
   @override
@@ -174,6 +180,12 @@ class _Fixed implements TaskRepository {
 }
 
 class _Broken implements TaskRepository {
+  @override
+  Future<void> saveList(TaskList list, int order) async {}
+
+  @override
+  Future<void> deleteList(String listId) async {}
+
   @override
   Future<(List<TaskList>, List<Task>)> load() => Future.error(Exception('offline'));
   @override

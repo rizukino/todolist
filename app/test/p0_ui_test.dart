@@ -134,11 +134,11 @@ void main() {
       final send = find.byTooltip('Tambahkan');
       expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.arrow_upward_rounded), matching: find.byType(IconButton))).onPressed, isNull);
 
-      await tester.enterText(find.byType(TextField), 'Beli kopi');
+      await tester.enterText(find.byType(TextField), 'Baca novel');
       await tester.pump();
       await tester.tap(send);
       await tester.pumpAndSettle();
-      expect(store.todayTasks.any((t) => t.title == 'Beli kopi'), isTrue);
+      expect(store.todayTasks.any((t) => t.title == 'Baca novel'), isTrue);
       expect(find.text('1 tugas ditambahkan'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
       // Tutup lembar dengan mengetuk di luarnya.
@@ -157,7 +157,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Beli kopi'));
+      await tester.tap(find.text('Baca novel'));
       await tester.pumpAndSettle();
       expect(find.byType(TaskDetailScreen), findsOneWidget);
     },

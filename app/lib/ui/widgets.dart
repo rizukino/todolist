@@ -450,3 +450,33 @@ class BottomAction extends StatelessWidget {
     );
   }
 }
+
+/// Tanya nama list (baru atau ganti nama). Null = batal.
+Future<String?> askListName(BuildContext context, {String initial = ''}) {
+  final c = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) {
+      void done() {
+        final v = c.text.trim();
+        Navigator.pop(ctx, v.isEmpty ? null : v);
+      }
+
+      return AlertDialog(
+        title: Text(initial.isEmpty ? 'List baru' : 'Ganti nama list'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Misal: Pribadi, Kuliah, Bisnis', counterText: ''),
+          onSubmitted: (_) => done(),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(onPressed: done, child: Text(initial.isEmpty ? 'Buat' : 'Simpan')),
+        ],
+      );
+    },
+  ).whenComplete(c.dispose);
+}

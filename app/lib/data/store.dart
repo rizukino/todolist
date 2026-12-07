@@ -113,7 +113,7 @@ class BeresStore extends ChangeNotifier {
     'kerja': ('Kerja', 'Tulis 3 prioritas kerja hari ini', 'Kerja'),
     'bisnis': ('Bisnis', 'Cek pesanan dan pembayaran masuk', null),
     'konten': ('Konten', 'Catat 3 ide konten', null),
-    'rumah': ('Rumah', 'Beresin satu sudut rumah', 'Rumah'),
+    'rumah': ('Rumah', 'Beresin satu sudut rumah', 'Pribadi'),
     'selfcare': ('Self-care', 'Jalan kaki 15 menit', null),
   };
 
@@ -155,6 +155,44 @@ class BeresStore extends ChangeNotifier {
 
   /// Simpan di latar belakang; kegagalan ditangani repository, jangan sampai jadi error tak tertangkap.
   void _sync(Future<void> f) => f.catchError((Object e) => debugPrint('Beres: gagal menyimpan: $e'));
+
+  // ---------- List ----------
+
+  /// List baru dengan warna bergiliran. Nama yang sudah ada dipakai ulang, bukan dibuat dobel.
+  TaskList addList(String name) {
+    final n = name.trim();
+    final same = lists.where((l) => l.name.toLowerCase() == n.toLowerCase()).firstOrNull;
+    if (same != null) return same;
+    const colors = [ListColor.primary, ListColor.accent, ListColor.tertiary];
+    final l = TaskList(id: newId(), name: n.length > 80 ? n.substring(0, 80) : n, color: colors[lists.length % colors.length]);
+    lists = [...lists, l];
+    _sync(repo.saveList(l, lists.length - 1));
+    notifyListeners();
+    return l;
+  }
+
+  void renameList(TaskList l, String name) {
+    final n = name.trim();
+    if (n.isEmpty || l.isInbox) return;
+    final i = lists.indexWhere((x) => x.id == l.id);
+    if (i < 0) return;
+    final renamed = TaskList(id: l.id, name: n.length > 80 ? n.substring(0, 80) : n, color: l.color);
+    lists = [...lists]..[i] = renamed;
+    _sync(repo.saveList(renamed, i));
+    notifyListeners();
+  }
+
+  /// Hapus list; tugasnya pindah ke Inbox (tidak ikut terhapus).
+  void deleteList(TaskList l) {
+    if (l.isInbox) return;
+    for (final t in _tasks.where((t) => t.listId == l.id)) {
+      t.listId = inbox.id;
+      _sync(repo.upsert(t));
+    }
+    lists = lists.where((x) => x.id != l.id).toList();
+    _sync(repo.deleteList(l.id));
+    notifyListeners();
+  }
 
   TaskList listOf(Task t) => lists.firstWhere((l) => l.id == t.listId, orElse: () => lists.first);
   TaskList get inbox => lists.firstWhere((l) => l.isInbox, orElse: () => lists.first);
@@ -214,7 +252,7 @@ class BeresStore extends ChangeNotifier {
   /// Satu ketikan bisa jadi beberapa tugas: kerjaan ke Kerja, urusan anak ke Rumah, pengingat dengan sasaran sendiri
   /// jadi tugas sendiri. Lihat [understand].
   List<Task> addText(String text, {DateTime? day}) {
-    final drafts = understand(text, _clock(), listFor: (s) => guessList(parseQuick(s, _clock()), s)?.name);
+    final drafts = read(text);
     if (drafts.isEmpty) return const [];
     final added = <Task>[];
     for (final d in drafts) {
@@ -240,6 +278,19 @@ class BeresStore extends ChangeNotifier {
     return added;
   }
 
+  /// Baca ketikan jadi draf tugas: list ditebak per bagian, "setelah X" mencari tugas X yang sudah ada.
+  /// [except] = tugas yang sedang dirapikan (jangan jadi acuan dirinya sendiri).
+  List<TaskDraft> read(String text, {Task? except}) => understand(
+    text,
+    _clock(),
+    listFor: (s) => guessList(parseQuick(s, _clock()), s)?.name,
+    known: [
+      for (final t in _tasks)
+        if (!t.done && t != except && (t.dueDate == null || !dateOnly(t.dueDate!).isBefore(today)))
+          (title: t.title, dueDate: t.dueDate, minutes: t.dueMinutes, listName: t.listId == inbox.id ? null : listOf(t).name),
+    ],
+  );
+
   /// Tugas pertama dari [addText] (dipakai di tempat yang hanya butuh satu).
   Task addQuick(String text, {DateTime? day}) => addText(text, day: day).first;
 
@@ -254,24 +305,34 @@ class BeresStore extends ChangeNotifier {
   }
 
   /// List yang paling cocok: "#kerja" atau "list kerja" dulu, lalu nama list yang disebut di kalimat
-  /// ("masuk kerja" -> Kerja), lalu kata yang lazim untuk Kerja/Rumah. Null = Inbox.
+  /// ("masuk kerja" -> Kerja, tapi "di deket rumah" bukan list Rumah), lalu kata yang lazim untuk
+  /// kerjaan atau urusan pribadi. Null = Inbox.
   TaskList? guessList(QuickParse p, String text) {
     TaskList? named(String n) => lists.where((l) => !l.isInbox && l.name.toLowerCase() == n.toLowerCase()).firstOrNull;
     if (p.listName != null && named(p.listName!) != null) return named(p.listName!);
-    final words = RegExp(r'[a-z0-9]+').allMatches(text.toLowerCase()).map((m) => m[0]!).toSet();
+    final lower = text.toLowerCase();
+    final words = RegExp(r'[a-z0-9]+').allMatches(lower).map((m) => m[0]!).toSet();
     for (final l in lists) {
-      if (!l.isInbox && l.name.trim().isNotEmpty && RegExp('\\b${RegExp.escape(l.name.toLowerCase())}\\b').hasMatch(text.toLowerCase())) return l;
+      if (l.isInbox || l.name.trim().isEmpty) continue;
+      final at = RegExp('(\\w*)\\s*\\b${RegExp.escape(l.name.toLowerCase())}\\b').firstMatch(lower);
+      // Nama list sebagai tempat ("di rumah", "deket kantor") bukan penanda list.
+      if (at != null && !_placeWords.contains(at[1])) return l;
     }
-    for (final (name, hints) in _listHints) {
-      final l = named(name);
-      if (l != null && hints.any(words.contains)) return l;
+    for (final (names, hints) in _listHints) {
+      if (!hints.any(words.contains)) continue;
+      for (final n in names) {
+        if (named(n) case final l?) return l;
+      }
     }
     return null;
   }
 
+  static const _placeWords = {'di', 'ke', 'dari', 'deket', 'dekat', 'depan', 'belakang', 'sebelah', 'sekitar', 'samping', 'arah'};
+
+  /// Petunjuk list dari kata yang lazim. Nama pertama yang ada dipakai (Pribadi, lalu Rumah untuk list lama).
   static const _listHints = [
     (
-      'Kerja',
+      ['Kerja', 'Kantor'],
       {
         'kantor',
         'meeting',
@@ -288,9 +349,49 @@ class BeresStore extends ChangeNotifier {
         'proposal',
         'invoice',
         'brief',
+        'vendor',
       },
     ),
-    ('Rumah', {'cuci', 'masak', 'setrika', 'nyapu', 'ngepel', 'galon', 'listrik', 'pdam', 'kamar', 'dapur', 'anak', 'anak-anak', 'jemput', 'sekolah', 'les'}),
+    (['Rumah', 'Pribadi'], {'cuci', 'masak', 'setrika', 'nyapu', 'ngepel', 'galon', 'listrik', 'pdam', 'kamar', 'dapur'}),
+    (
+      ['Pribadi', 'Rumah', 'Keluarga'],
+      {
+        'anak',
+        'jemput',
+        'sekolah',
+        'les',
+        'laundry',
+        'londri',
+        'beli',
+        'belanja',
+        'makan',
+        'dokter',
+        'gym',
+        'olahraga',
+        'salon',
+        'potong',
+        'servis',
+        'motor',
+        'mobil',
+        'bensin',
+        'bank',
+        'atm',
+        'mama',
+        'papa',
+        'ibu',
+        'ayah',
+        'istri',
+        'suami',
+        'pacar',
+        'keluarga',
+        'arisan',
+        'kebab',
+        'obat',
+        'vitamin',
+        'paket',
+        'kado',
+      },
+    ),
   ];
 
   /// Rapikan tugas lama yang judulnya berupa kalimat panjang: judul, langkah, list, jadwal, pengingat.
@@ -300,7 +401,7 @@ class BeresStore extends ChangeNotifier {
   /// Seperti [addText], untuk tugas yang sudah ada: draf pertama mengisi tugas ini, sisanya jadi tugas baru.
   ({List<Task> extra, VoidCallback undo}) tidyTitle(Task t) {
     final before = (t.title, t.listId, t.notes, t.dueDate, t.dueMinutes, {...t.reminders}, t.priority, [...t.subtasks], t.repeat);
-    final drafts = understand(t.title, _clock(), listFor: (s) => guessList(parseQuick(s, _clock()), s)?.name);
+    final drafts = read(t.title, except: t);
     final extra = <Task>[];
     if (drafts.isNotEmpty) {
       final d = drafts.first;
