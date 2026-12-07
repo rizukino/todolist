@@ -301,4 +301,27 @@ void hapusTests() {
     expect(find.text('buka'), findsOneWidget);
     tester.view.reset();
   });
+
+  testWidgets('detail tugas lama berkalimat panjang: Rapikan memecah jadi langkah, Urungkan mengembalikan', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final s = await _store();
+    final t = s.addQuick('x');
+    t.title = 'Masuk kerja teng. ada beberapa list yg harus aku lakuin. antara lain cek meta ads, cek konten, dan cek jadwal shooting';
+    s.save(t);
+    await tester.pumpWidget(_wrap(TaskDetailScreen(store: s, taskId: t.id)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(find.text('Rapikan jadi 3 langkah di Kerja'), findsOneWidget);
+    await tester.tap(find.text('Rapikan jadi 3 langkah di Kerja'));
+    await tester.pumpAndSettle();
+    expect(s.byId(t.id)!.title, 'Masuk kerja');
+    expect(find.text('Cek meta ads'), findsOneWidget);
+    expect(find.text('Masuk kerja'), findsOneWidget);
+    expect(find.textContaining('Rapikan jadi'), findsNothing);
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(s.byId(t.id)!.subtasks, isEmpty);
+    tester.view.reset();
+  });
 }

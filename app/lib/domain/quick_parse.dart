@@ -4,8 +4,28 @@ import 'task.dart';
 /// Hasil membaca kalimat tambah-cepat, misalnya
 /// "bayar listrik tiap tgl 20 jam 7 malam #rumah !" -> judul, tanggal, jam, ulangi, list, prioritas.
 class QuickParse {
-  QuickParse({required this.title, this.dueDate, this.minutes, this.repeat = const RepeatRule.none(), this.priority, this.listName, this.spans = const []});
+  QuickParse({
+    required this.title,
+    this.dueDate,
+    this.minutes,
+    this.repeat = const RepeatRule.none(),
+    this.priority,
+    this.listName,
+    this.spans = const [],
+    this.steps = const [],
+    this.reminders = const {},
+    this.notes = '',
+  });
   final String title;
+
+  /// Langkah dari kalimat ("antara lain cek A, cek B, dan cek C" -> tiga langkah).
+  final List<String> steps;
+
+  /// Pengingat dari kalimat ("ingetin aku 30 menit sebelumnya", "jangan lupa ...").
+  final Set<ReminderOffset> reminders;
+
+  /// Kalimat tambahan yang bukan judul dan bukan langkah; disimpan di catatan supaya tidak hilang.
+  final String notes;
 
   /// Bagian kalimat asli yang dikenali (awal, akhir), untuk ditandai saat mengetik.
   final List<(int, int)> spans;
@@ -16,20 +36,17 @@ class QuickParse {
   final String? listName;
 
   /// Ringkasan untuk ditampilkan saat mengetik, dalam urutan: tanggal, jam, ulangi, prioritas, list.
-  List<String> chips(DateTime today) => [
-    if (dueDate != null) _dayLabel(dueDate!, today),
-    if (minutes != null) formatJam(minutes!),
-    if (repeat.repeats && repeat.isValid) repeat.describe(),
-    if (priority == Priority.high) 'Penting',
-    if (listName != null) '#$listName',
-  ];
+  List<String> chips(DateTime today) => [for (final (_, label) in chipItems(today)) label];
 
-  /// Seperti [chips], dengan jenisnya: date, time, repeat, priority, list.
+  /// Ringkasan dengan jenisnya: date, time, repeat, reminder, priority, steps, list.
   List<(String, String)> chipItems(DateTime today) => [
     if (dueDate != null) ('date', _dayLabel(dueDate!, today)),
     if (minutes != null) ('time', formatJam(minutes!)),
     if (repeat.repeats && repeat.isValid) ('repeat', repeat.describe()),
+    if (reminders.isNotEmpty) ('reminder', reminders.length == 1 ? reminders.single.chipLabel : '${reminders.length} pengingat'),
     if (priority == Priority.high) ('priority', 'Penting'),
+    if (priority == Priority.low) ('priority', 'Santai'),
+    if (steps.isNotEmpty) ('steps', '${steps.length} langkah'),
     if (listName != null) ('list', '#$listName'),
   ];
 
@@ -82,10 +99,12 @@ QuickParse parseQuick(String input, DateTime now) {
   var repeat = const RepeatRule.none();
   Priority? priority;
   String? list;
+  final reminders = <ReminderOffset>{};
 
   // Cocokkan pola, buang dari judul, jalankan aksi.
   bool take(String pattern, void Function(RegExpMatch m) f) {
-    final m = RegExp(pattern, caseSensitive: false).firstMatch(s);
+    // Kata boleh diikuti tanda baca ("hari ini, lalu ..."), bukan hanya spasi.
+    final m = RegExp(pattern.replaceAll(r'(?=\s)', r'(?=[\s.,;:!?)])'), caseSensitive: false).firstMatch(s);
     if (m == null) return false;
     f(m);
     // Ganti dengan spasi sepanjang yang dibuang, supaya posisi tetap sejajar dengan kalimat asli.
@@ -101,8 +120,48 @@ QuickParse parseQuick(String input, DateTime now) {
     return true;
   }
 
-  take(r'\s#([\w-]+)', (m) => list = m[1]);
-  if (take(r'\s!+(?=\s)', (_) {}) || take(r'\s\(?penting\)?(?=\s)', (_) {})) priority = Priority.high;
+  take(r'\s#([\w-]+)', (m) => list = m[1]) || take(r'\s(?:di|ke|masuk(?:in)?\s+ke|masukin)\s+list\s+([\w-]+)(?=\s)', (m) => list = m[1]);
+
+  // Prioritas dari kata sehari-hari. "Nggak penting" dibaca sebelum "penting".
+  if (take(r'\s(?:gak|ga|gk|nggak|ngga|enggak|tidak|tdk)\s+(?:penting|urgent|buru-buru|buru2|mendesak)(?=\s)', (_) {}) ||
+      take(r'\s(?:santai(?:\s+aja)?|(?:kalau|kalo|klo)\s+sempat|kapan-kapan|kapan2|prioritas\s+rendah)(?=\s)', (_) {})) {
+    priority = Priority.low;
+  } else if (take(r'\s!+(?=\s)', (_) {}) ||
+      take(r'\s\(?(?:penting(?:\s+banget)?|urgent|mendesak|segera|asap|prioritas\s+(?:tinggi|utama)|jadi\s+prioritas)\)?(?=\s)', (_) {})) {
+    priority = Priority.high;
+  } else if (take(r'\sprioritas\s+sedang(?=\s)', (_) {})) {
+    priority = Priority.medium;
+  }
+
+  // Pengingat: "ingetin aku 30 menit sebelumnya", "sejam sebelumnya", "jangan lupa ...".
+  const unit = r'(\d{1,3})\s*(menit|mnt|jam|hari)|(sejam|sehari|setengah\s+jam|semenit)';
+  void remind(RegExpMatch m, int g) {
+    if (m[g] == null && m[g + 2] == null) {
+      reminders.add(ReminderOffset.atDue);
+      return;
+    }
+    final before = switch ((m[g + 2] ?? '').toLowerCase().replaceAll(RegExp(r'\s+'), ' ')) {
+      'sejam' => const Duration(hours: 1),
+      'sehari' => const Duration(days: 1),
+      'setengah jam' => const Duration(minutes: 30),
+      'semenit' => const Duration(minutes: 1),
+      _ => switch (m[g + 1]!.toLowerCase()) {
+        'jam' => Duration(hours: int.parse(m[g]!)),
+        'hari' => Duration(days: int.parse(m[g]!)),
+        _ => Duration(minutes: int.parse(m[g]!)),
+      },
+    };
+    reminders.add(_nearestReminder(before));
+  }
+
+  take(
+    r'\s(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind(?:er)?|alarm(?:in)?)(?:\s+(?:aku|saya|gue|gw|ya|dong|lagi))*(?:\s+(?:' +
+        unit +
+        r')(?:\s+sebelum(?:nya)?)?)?(?=\s)',
+    (m) => remind(m, 1),
+  );
+  take(r'\s(?:' + unit + r')\s+sebelum(?:nya)?(?=\s)', (m) => remind(m, 1));
+  take(r'\sjangan\s+(?:lupa|sampai\s+lupa)(?=\s)', (_) => reminders.add(ReminderOffset.atDue));
 
   // Ulangi
   take(r'\s(?:tiap|setiap)\s+hari\s+kerja(?=\s)', (_) => repeat = RepeatRule.weekly({1, 2, 3, 4, 5})) ||
@@ -117,9 +176,20 @@ QuickParse parseQuick(String input, DateTime now) {
       }) ||
       take(r'\s(?:tiap|setiap)\s+bulan(?=\s)', (_) => repeat = RepeatRule.monthly({today.day}));
 
+  // Bagian hari yang jelas: "besok pagi", "nanti malam", "sore ini". "Makan malam" tetap judul.
+  take(r'\s(?:(nanti|ntar|besok|bsk|besuk|lusa)\s+(pagi|siang|sore|malam)|(pagi|siang|sore|malam)\s+ini)(?=\s)', (m) {
+    final w = (m[1] ?? '').toLowerCase();
+    due = today.add(Duration(days: w.startsWith('b') ? 1 : (w == 'lusa' ? 2 : 0)));
+    minutes = _partOfDay[(m[2] ?? m[3])!.toLowerCase()];
+  });
+
   // Tanggal
-  take(r'\s(?:hari\s+ini|nanti)(?=\s)', (_) => due = today) ||
-      take(r'\sbesok(?=\s)', (_) => due = today.add(const Duration(days: 1))) ||
+  take(r'\s(?:hari\s+ini|hr\s+ini|nanti|sekarang|skrg)(?=\s)', (_) => due ??= today) ||
+      take(r'\s(?:besok|bsk|besuk)(?=\s)', (_) => due = today.add(const Duration(days: 1))) ||
+      take(r'\s(\d{1,2})\s+hari\s+lagi(?=\s)', (m) => due = today.add(Duration(days: int.parse(m[1]!)))) ||
+      take(r'\s(?:minggu|pekan)\s+depan(?=\s)', (_) => due = today.add(const Duration(days: 7))) ||
+      take(r'\sbulan\s+depan(?=\s)', (_) => due = _day(today.year, today.month + 1, today.day)) ||
+      take(r'\s(?:akhir\s+pekan|akhir\s+minggu|weekend|wiken)(?=\s)', (_) => due = today.add(Duration(days: (6 - today.weekday) % 7))) ||
       take(r'\slusa(?=\s)', (_) => due = today.add(const Duration(days: 2))) ||
       take(r'\s(?:tgl|tanggal)?\s*(\d{1,2})\s+(' + _bulanRe + r')(?:\s+(\d{4}))?(?=\s)', (m) {
         final d = int.parse(m[1]!), mo = _bulan[m[2]!.toLowerCase()]!;
@@ -142,10 +212,16 @@ QuickParse parseQuick(String input, DateTime now) {
       });
 
   // Jam
-  take(r'\s(?:jam|pukul|pkl\.?)\s*(\d{1,2})(?:[.:](\d{2}))?(?:\s+(pagi|siang|sore|malam))?(?=\s)', (m) {
-    var h = int.parse(m[1]!);
-    final mm = int.parse(m[2] ?? '0');
-    switch (m[3]?.toLowerCase()) {
+  // "jam 8", "jam 8 teng", "pukul 7.30 malam", "jam setengah 8", "jam 8an", "14.30".
+  void clock(RegExpMatch m) {
+    final half = (m[1] ?? '').trim().isNotEmpty;
+    var h = int.parse(m[2]!);
+    var mm = int.parse(m[3] ?? '0');
+    if (half) {
+      h = (h + 23) % 24;
+      mm = 30;
+    }
+    switch (m[4]?.toLowerCase()) {
       case 'pagi':
         if (h == 12) h = 0;
       case 'siang':
@@ -160,15 +236,22 @@ QuickParse parseQuick(String input, DateTime now) {
         }
     }
     if (h < 24 && mm < 60) minutes = h * 60 + mm;
-  });
+  }
+
+  const part = r'(?:\s+(pagi|siang|sore|malam))?(?:\s+(?:teng|tepat))?';
+  take(r'\s(?:tepat\s+)?(?:jam|pukul|pkl\.?)\s*(setengah\s+)?(\d{1,2})(?:[.:](\d{2}))?(?:an)?' + part + r'(?=\s)', clock) ||
+      take(r'\s(?:tepat\s+)?(setengah\s+)(\d{1,2})()' + part + r'(?=\s)', clock) ||
+      take(r'\s(?:tepat\s+)?()(\d{1,2})[.:](\d{2})' + part + r'(?=\s)', clock);
 
   // Tanpa tanggal tapi berulang: mulai dari kejadian pertama mulai hari ini.
   if (due == null && repeat.repeats && repeat.isValid) due = repeat.nextAfter(today.subtract(const Duration(days: 1)));
 
-  var title = s.replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
+  final (title, steps, notes) = _structure(s);
   return QuickParse(
     title: title,
+    steps: steps,
+    reminders: reminders,
+    notes: notes,
     dueDate: due,
     minutes: minutes,
     repeat: repeat,
@@ -176,6 +259,88 @@ QuickParse parseQuick(String input, DateTime now) {
     listName: list,
     spans: spans..sort((x, y) => x.$1.compareTo(y.$1)),
   );
+}
+
+const _partOfDay = {'pagi': 8 * 60, 'siang': 12 * 60, 'sore': 16 * 60, 'malam': 19 * 60};
+
+/// Pengingat terdekat yang tersedia (10 menit, 30 menit, 1 jam, 1 hari sebelum).
+ReminderOffset _nearestReminder(Duration before) {
+  if (before == Duration.zero) return ReminderOffset.atDue;
+  final options = ReminderOffset.values.where((o) => o != ReminderOffset.atDue);
+  return options.reduce((a, b) => (a.before - before).abs() <= (b.before - before).abs() ? a : b);
+}
+
+/// Penanda daftar: "antara lain", "yaitu", "di antaranya", "meliputi", "isinya", "list:".
+final _listMarker = RegExp(
+  r'\b(?:antara\s+lain|diantaranya|di\s+antaranya|yaitu|yakni|meliputi|terdiri\s+(?:dari|atas)|isinya|list(?:nya)?\s*:|daftar(?:nya)?\s*:|langkah(?:nya)?\s*:)\s*:?',
+  caseSensitive: false,
+);
+
+/// Kalimat pengantar yang bukan tugas: "ada beberapa list yg harus aku lakuin".
+final _metaSentence = RegExp(
+  r'\b(?:list|daftar|hal|hal2|tugas|kerjaan|kegiatan|agenda|to-?do|beberapa|bbrp|yg\s+harus|yang\s+harus|lakuin|lakukan|kerjain|kerjakan|dikerjakan|dilakuin)\b',
+  caseSensitive: false,
+);
+
+/// Pemisah antar langkah: koma, titik koma, baris baru, "+", atau kata sambung.
+final _itemSep = RegExp(r'\s*(?:[,;\n]|\s\+\s)\s*|\s+(?:dan|lalu|terus|trus|serta|sama|abis\s+itu|habis\s+itu)\s+', caseSensitive: false);
+
+String _cap(String x) => x.isEmpty ? x : x[0].toUpperCase() + x.substring(1);
+
+/// Rapikan potongan kalimat: tanpa penomoran/bullet di depan, kata sambung di depan, dan tanda baca di belakang.
+String _clean(String x) => x
+    .replaceAll(RegExp(r'[ \t]+'), ' ')
+    .trim()
+    .replaceFirst(RegExp(r'^(?:[-*•·]|\d{1,2}[.)])\s*'), '')
+    .replaceFirst(RegExp(r'^(?:dan|lalu|terus|trus|serta|sama|juga)\s+', caseSensitive: false), '')
+    .replaceFirst(RegExp(r'[\s.,;:!?]+$'), '')
+    .trim();
+
+List<String> _items(String tail) => [for (final p in tail.split(_itemSep)) _clean(p)].where((p) => p.isNotEmpty).map(_cap).toList();
+
+/// Pisahkan sisa kalimat jadi judul, langkah, dan catatan.
+/// "Masuk kerja. Ada beberapa list yg harus aku lakuin, antara lain cek meta ads, cek konten, dan cek jadwal"
+/// -> "Masuk kerja" + tiga langkah. Kalimat biasa tanpa penanda daftar tetap jadi judul utuh.
+(String, List<String>, String) _structure(String raw) {
+  final text = raw.replaceAll(RegExp(r'[ \t]+'), ' ').trim();
+  String head = text, tail = '';
+  var marker = _listMarker.firstMatch(text);
+  if (marker != null) {
+    head = text.substring(0, marker.start);
+    tail = text.substring(marker.end);
+  } else {
+    final lines = text.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    final colon = RegExp(r':\s').firstMatch(text);
+    if (lines.length > 1) {
+      // Beberapa baris: baris pertama judul, sisanya langkah.
+      head = lines.first;
+      tail = lines.skip(1).join('\n');
+    } else if (colon != null && _items(text.substring(colon.end)).length >= 2) {
+      head = text.substring(0, colon.start);
+      tail = text.substring(colon.end);
+    } else {
+      // Kalimat kedua dst. yang berupa daftar ("cek A, cek B, dan cek C") jadi langkah.
+      final sentences = text.split(RegExp(r'(?<=[.!?])\s+'));
+      for (var i = 1; i < sentences.length; i++) {
+        if (sentences[i].contains(',') && _items(sentences[i]).length >= 2) {
+          head = sentences.take(i).join(' ');
+          tail = sentences.skip(i).join(', ');
+          break;
+        }
+      }
+    }
+  }
+  final steps = tail.isEmpty ? <String>[] : _items(tail);
+  // Judul: kalimat pertama. Kalimat pengantar dibuang, kalimat lain masuk catatan.
+  final parts = head.split(RegExp(r'(?<=[.!?])\s+|\s*,\s*(?=(?:ada|aku|saya|gue|gw)\b)', caseSensitive: false)).map(_clean).where((x) => x.isNotEmpty).toList();
+  var title = parts.isEmpty ? '' : parts.first;
+  final notes = steps.isEmpty ? '' : parts.skip(1).where((x) => !_metaSentence.hasMatch(x)).map(_cap).join('. ');
+  // Tanpa daftar: seluruh kalimat tetap judul, cukup dirapikan (spasi sisa kata yang terbaca, tanda baca di ujung).
+  if (steps.isEmpty) title = _clean(text.replaceAll('\n', ' ')).replaceAll(RegExp(r'\s+([,.;:!?])'), r'$1').replaceAll(RegExp(r'[,;]+$'), '');
+  // "Masuk kerja teng" (teng = tepat waktu) tanpa jam: kata itu bukan bagian judul.
+  title = title.replaceFirst(RegExp(r'\s+(?:teng|tepat)$', caseSensitive: false), '');
+  if (title.isEmpty && steps.isNotEmpty) title = steps.removeAt(0);
+  return (_cap(title), steps, notes);
 }
 
 /// Tanggal tanpa meluber ke bulan berikutnya: tgl 31 di bulan 30 hari = tanggal 30.

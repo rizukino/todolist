@@ -56,8 +56,8 @@ void main() {
   });
 
   test('tambah cepat masuk Inbox untuk hari ini', () {
-    final t = store.addQuick('  Beli galon ');
-    expect(t.title, 'Beli galon');
+    final t = store.addQuick('  Beli pulpen ');
+    expect(t.title, 'Beli pulpen');
     expect(store.listOf(t).isInbox, isTrue);
     expect(dateOnly(t.dueDate!), DateTime(2026, 12, 5));
   });

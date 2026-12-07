@@ -28,7 +28,8 @@ void main() {
     final repo = LocalRepository(prefs);
     final store = BeresStore(repo, clock: () => now);
     await store.load();
-    final target = store.todayTasks.first;
+    // Tugas sendiri: data contoh ikut tanggal asli, bukan jam uji.
+    final target = store.addQuick('Tugas uji hapus');
 
     await tester.pumpWidget(
       MaterialApp(

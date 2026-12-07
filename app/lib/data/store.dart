@@ -213,22 +213,102 @@ class BeresStore extends ChangeNotifier {
   /// Tambah cepat dari satu kalimat: "bayar listrik tiap tgl 20 jam 7 malam #rumah".
   Task addQuick(String text, {DateTime? day}) {
     final p = parseQuick(text, _clock());
-    final list = p.listName == null ? null : lists.where((l) => l.name.toLowerCase() == p.listName!.toLowerCase()).firstOrNull;
     final rawTitle = p.title.isEmpty ? text.trim() : p.title;
     final t = Task(
       id: newId(),
-      listId: (list ?? inbox).id,
+      listId: (guessList(p, text) ?? inbox).id,
       title: rawTitle.length > 500 ? rawTitle.substring(0, 500) : rawTitle,
+      notes: p.notes,
       dueDate: p.dueDate ?? (day == null ? today : dateOnly(day)),
       dueMinutes: p.minutes,
+      reminders: {...p.reminders},
       repeat: p.repeat,
       priority: p.priority ?? Priority.medium,
       sortOrder: _tasks.length,
     );
+    _addSteps(t, p.steps);
     _tasks.add(t);
     _sync(repo.upsert(t));
     notifyListeners();
     return t;
+  }
+
+  /// Langkah dari kalimat, satu per satu. Di daftar belanja, harga di ujung ikut terbaca ("telur 28rb").
+  void _addSteps(Task t, List<String> steps) {
+    for (final step in steps.take(50)) {
+      final (name, price) = isShopping(t) ? splitPrice(step) : (step, null);
+      t.subtasks.add(Subtask(id: newId(), title: name.length > 300 ? name.substring(0, 300) : name, price: price));
+    }
+  }
+
+  /// List yang paling cocok: "#kerja" atau "list kerja" dulu, lalu nama list yang disebut di kalimat
+  /// ("masuk kerja" -> Kerja), lalu kata yang lazim untuk Kerja/Rumah. Null = Inbox.
+  TaskList? guessList(QuickParse p, String text) {
+    TaskList? named(String n) => lists.where((l) => !l.isInbox && l.name.toLowerCase() == n.toLowerCase()).firstOrNull;
+    if (p.listName != null && named(p.listName!) != null) return named(p.listName!);
+    final words = RegExp(r'[a-z0-9]+').allMatches(text.toLowerCase()).map((m) => m[0]!).toSet();
+    for (final l in lists) {
+      if (!l.isInbox && l.name.trim().isNotEmpty && RegExp('\\b${RegExp.escape(l.name.toLowerCase())}\\b').hasMatch(text.toLowerCase())) return l;
+    }
+    for (final (name, hints) in _listHints) {
+      final l = named(name);
+      if (l != null && hints.any(words.contains)) return l;
+    }
+    return null;
+  }
+
+  static const _listHints = [
+    (
+      'Kerja',
+      {
+        'kantor',
+        'meeting',
+        'rapat',
+        'klien',
+        'client',
+        'laporan',
+        'presentasi',
+        'deadline',
+        'ads',
+        'konten',
+        'shooting',
+        'email',
+        'proposal',
+        'invoice',
+        'brief',
+      },
+    ),
+    ('Rumah', {'cuci', 'masak', 'setrika', 'nyapu', 'ngepel', 'galon', 'listrik', 'pdam', 'kamar', 'dapur', 'anak', 'sekolah'}),
+  ];
+
+  /// Rapikan tugas lama yang judulnya berupa kalimat panjang: judul, langkah, list, jadwal, pengingat.
+  /// Mengembalikan fungsi Urungkan.
+  VoidCallback tidyFromTitle(Task t) {
+    final before = (t.title, t.listId, t.notes, t.dueDate, t.dueMinutes, {...t.reminders}, t.priority, [...t.subtasks], t.repeat);
+    final p = parseQuick(t.title, _clock());
+    if (p.title.isNotEmpty) t.title = p.title;
+    if (t.listId == inbox.id) t.listId = (guessList(p, before.$1) ?? inbox).id;
+    if (p.notes.isNotEmpty) t.notes = t.notes.isEmpty ? p.notes : '${t.notes}\n${p.notes}';
+    if (p.dueDate != null) t.dueDate = p.dueDate;
+    if (p.minutes != null) t.dueMinutes = p.minutes;
+    if (p.repeat.repeats) t.repeat = p.repeat;
+    if (p.priority != null) t.priority = p.priority!;
+    t.reminders.addAll(p.reminders);
+    _addSteps(t, p.steps);
+    save(t);
+    return () {
+      t
+        ..title = before.$1
+        ..listId = before.$2
+        ..notes = before.$3
+        ..dueDate = before.$4
+        ..dueMinutes = before.$5
+        ..reminders = before.$6
+        ..priority = before.$7
+        ..subtasks = before.$8
+        ..repeat = before.$9;
+      save(t);
+    };
   }
 
   /// Simpan perubahan pada task (setelah diedit di layar detail).

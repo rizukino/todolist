@@ -139,6 +139,8 @@ IconData _chipIcon(String kind) => switch (kind) {
   'time' => Icons.schedule_rounded,
   'repeat' => Icons.repeat_rounded,
   'priority' => Icons.flag_rounded,
+  'reminder' => Icons.notifications_rounded,
+  'steps' => Icons.checklist_rounded,
   _ => Icons.tag_rounded,
 };
 
@@ -179,7 +181,12 @@ class _RotatingHint extends StatefulWidget {
 }
 
 class _RotatingHintState extends State<_RotatingHint> {
-  static const _examples = ['beli susu besok jam 7', 'bayar listrik tiap tgl 20 #rumah', 'kirim laporan jumat jam 3 sore !'];
+  static const _examples = [
+    'beli susu besok jam 7',
+    'rapat klien jam 10, penting, ingetin 30 menit sebelumnya',
+    'masuk kerja jam 8, antara lain cek email dan cek konten',
+    'bayar listrik tiap tgl 20 #rumah',
+  ];
   int _i = 0;
   Timer? _t;
 
@@ -426,7 +433,7 @@ class _WriteSheetState extends State<_WriteSheet> {
                 Text(_added.isEmpty ? 'Tulis $noun' : '${_added.length} $noun ditambahkan', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(
-                  'Satu baris jadi satu $noun. Tanggal dan jam ikut terbaca, misal "besok jam 7".',
+                  'Tulis seperti ngobrol. Tanggal, jam, penting, pengingat, dan "antara lain ..." untuk langkah ikut terbaca.',
                   style: TextStyle(fontSize: 13, color: k.muted, height: 1.4),
                 ),
                 // Yang baru saja ditulis, supaya terlihat masuk (lembar ini menutupi daftarnya).

@@ -89,4 +89,63 @@ void main() {
     expect(parseQuick('cuci mobil hari minggu', now).dueDate, DateTime(2026, 12, 6));
     expect(parseQuick('arisan senin', now).dueDate, DateTime(2026, 12, 7));
   });
+
+  group('bahasa sehari-hari', () {
+    final now = DateTime(2026, 12, 7, 9); // Senin
+    QuickParse q(String x) => parseQuick(x, now);
+
+    test('kalimat panjang: judul, langkah dari "antara lain", jam teng, hari ini di tengah langkah', () {
+      final p = q(
+        'Masuk kerja jam 8 teng. ada beberapa list yg harus aku lakuin. antara lain cek meta ads, cek konten hari ini, dan cek jadwal shooting materi eastcoating di buduran.',
+      );
+      expect(p.title, 'Masuk kerja');
+      expect(p.steps, ['Cek meta ads', 'Cek konten', 'Cek jadwal shooting materi eastcoating di buduran']);
+      expect(p.minutes, 8 * 60);
+      expect(p.dueDate, DateTime(2026, 12, 7));
+      expect(p.notes, isEmpty); // kalimat pengantar dibuang
+      expect(q('Masuk kerja teng. antara lain cek email').title, 'Masuk kerja');
+    });
+
+    test('penanda daftar lain: titik dua, yaitu, kalimat kedua berupa daftar', () {
+      expect(q('belanja bulanan: telur 28rb, susu, roti tawar').steps, ['Telur 28rb', 'Susu', 'Roti tawar']);
+      expect(q('Siapkan pagi yaitu anter anak sekolah dan beli bekal').steps, ['Anter anak sekolah', 'Beli bekal']);
+      final p = q('Persiapan acara. cek sound, cek konsumsi, dan briefing panitia');
+      expect(p.title, 'Persiapan acara');
+      expect(p.steps, ['Cek sound', 'Cek konsumsi', 'Briefing panitia']);
+      // Tanpa penanda, kalimat tetap judul utuh.
+      expect(q('beli telur, susu, roti').title, 'Beli telur, susu, roti');
+      expect(q('beli telur, susu, roti').steps, isEmpty);
+      expect(q('Rapat: bahas budget').title, 'Rapat: bahas budget');
+    });
+
+    test('prioritas dan pengingat dari kata biasa', () {
+      final p = q('rapat klien besok jam 10 penting, ingetin aku 30 menit sebelumnya');
+      expect(p.title, 'Rapat klien');
+      expect(p.priority, Priority.high);
+      expect(p.reminders, {ReminderOffset.min30});
+      expect(p.dueDate, DateTime(2026, 12, 8));
+      expect(q('setor laporan urgent').priority, Priority.high);
+      expect(q('beresin gudang kalau sempat').priority, Priority.low);
+      expect(q('nonton film gak penting').priority, Priority.low);
+      expect(q('kirim invoice sejam sebelumnya').reminders, {ReminderOffset.hour1});
+      expect(q('jangan lupa bayar listrik').title, 'Bayar listrik');
+      expect(q('jangan lupa bayar listrik').reminders, {ReminderOffset.atDue});
+      expect(q('ingetin minum obat').reminders, {ReminderOffset.atDue});
+      expect(q('Tulis 3 prioritas kerja hari ini').priority, isNull);
+    });
+
+    test('jam dan hari yang lazim diucapkan', () {
+      expect(q('meeting 14.30 bahas budget').minutes, 14 * 60 + 30);
+      expect(q('setor laporan jam setengah 3 sore').minutes, 14 * 60 + 30);
+      expect(q('telpon mama nanti malam').minutes, 19 * 60);
+      expect(q('lari besok pagi').dueDate, DateTime(2026, 12, 8));
+      expect(q('makan malam bareng keluarga').minutes, isNull); // "makan malam" tetap judul
+      expect(q('makan malam bareng keluarga').title, 'Makan malam bareng keluarga');
+      expect(q('kirim invoice 3 hari lagi').dueDate, DateTime(2026, 12, 10));
+      expect(q('beresin gudang akhir pekan').dueDate, DateTime(2026, 12, 12));
+      expect(q('servis motor minggu depan').dueDate, DateTime(2026, 12, 14));
+      expect(q('ambil paket bsk').dueDate, DateTime(2026, 12, 8));
+      expect(q('ke bank, masuk ke list rumah').listName, 'rumah');
+    });
+  });
 }

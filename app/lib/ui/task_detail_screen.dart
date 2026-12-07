@@ -111,6 +111,40 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     _stepFocus.requestFocus();
   }
 
+  /// Ajakan merapikan judul yang berupa kalimat panjang berisi daftar (tugas lama, atau judul yang diketik ulang).
+  String? _tidyHint(Task t) {
+    if (t.subtasks.isNotEmpty) return null;
+    final p = parseQuick(t.title, DateTime.now());
+    if (p.steps.isEmpty) return null;
+    final list = t.listId == widget.store.inbox.id ? widget.store.guessList(p, t.title) : null;
+    return 'Rapikan jadi ${p.steps.length} langkah${list == null ? '' : ' di ${list.name}'}';
+  }
+
+  void _tidy(Task t) {
+    _typing?.cancel();
+    final undo = widget.store.tidyFromTitle(t);
+    _title.text = t.title;
+    _notes.text = t.notes;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Dirapikan: ${t.subtasks.length} langkah'),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: () {
+              undo();
+              if (!mounted) return;
+              _title.text = t.title;
+              _notes.text = t.notes;
+              setState(() {});
+            },
+          ),
+        ),
+      );
+  }
+
   void _promote(Task t, Subtask s) {
     final messenger = ScaffoldMessenger.of(context);
     final n = widget.store.promoteStep(t, s);
@@ -286,6 +320,24 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 ),
               ],
             ),
+            if (_tidyHint(t) case final hint?)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, top: 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _tidy(t),
+                    icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                    label: Text(hint),
+                    style: TextButton.styleFrom(
+                      foregroundColor: ink,
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.only(left: 8),
