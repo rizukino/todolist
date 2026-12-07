@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_build.dart';
+
 import '../data/store.dart';
 import '../domain/habit.dart';
 import '../domain/holidays.dart';
@@ -1165,6 +1167,11 @@ class MeView extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 16),
+        // Versi yang terpasang, supaya jelas APK mana yang sedang dibuka.
+        Center(
+          child: Text('Beres $appBuild', style: TextStyle(fontSize: 12, color: k.muted)),
         ),
       ],
     );
