@@ -91,7 +91,9 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: store,
       builder: (context, _) {
         return Scaffold(
+          // Hari ini mengisi sampai ke bawah status bar (pemandangan); tab lain memberi jarak sendiri.
           body: SafeArea(
+            top: false,
             bottom: false,
             child: Column(
               children: [
@@ -117,9 +119,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           key: ValueKey(_tab),
                           child: switch (_tab) {
                             0 => TodayView(store: store, onMe: () => _go(4), onFocus: _openFocus, focusLabel: _focusLeft),
-                            1 => CalendarView(store: store),
-                            3 => HabitsView(store: store),
-                            _ => MeView(store: store),
+                            1 => SafeArea(bottom: false, child: CalendarView(store: store)),
+                            3 => SafeArea(bottom: false, child: HabitsView(store: store)),
+                            _ => SafeArea(bottom: false, child: MeView(store: store)),
                           },
                         ),
                       ),

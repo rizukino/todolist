@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
@@ -54,37 +56,274 @@ class TodayView extends StatelessWidget {
     // Hari ini selalu hari ini; hari lain dilihat di Kalender.
     final d = store.today;
     final tasks = store.todayTasks;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+    final k = BeresTokens.of(context);
+    // Ikon status bar mengikuti langit pemandangan (gelap di atas langit terang, terang di Midnight).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: k.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: _CoverScroll(
+        hero: _TodayHero(store: store, tasks: tasks, onMe: onMe, onFocus: onFocus, focusLabel: focusLabel),
+        sheetColor: k.bg,
+        sheetRadius: max(20.0, k.radius + 6),
+        children: [
+          ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: onFocus, focusLabel: focusLabel),
+          _Appear(
+            child: store.heavyDayOffer.isNotEmpty
+                ? Padding(
+                    key: const ValueKey('berat'),
+                    padding: const EdgeInsets.only(top: 12),
+                    child: HeavyDayCard(store: store, tasks: store.heavyDayOffer),
+                  )
+                : null,
+          ),
+          // Kosong: tidak ada ajakan di sini; tombol + di bawah sudah jadi tempat menulis.
+          if (tasks.isNotEmpty) ...[const SizedBox(height: 22), TaskTimeline(store: store, tasks: tasks)],
+          const SizedBox(height: 22),
+          MoodCard(store: store, day: d),
+          _Appear(
+            child: switch (store.nudgeNow()) {
+              final n? => Padding(
+                key: ValueKey(n),
+                padding: const EdgeInsets.only(top: 12),
+                child: NudgeCard(store: store, nudge: n),
+              ),
+              null => null,
+            },
+          ),
+          const SizedBox(height: 12),
+          BodyCard(store: store, day: d),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pemandangan di sepertiga atas layar (sampai ke bawah status bar), dengan tanggal, sapaan, kata hari ini
+/// dan Mulai fokus di atasnya. Isi layar bergulir naik seperti lembaran yang menutupinya; pemandangannya
+/// bergerak lebih lambat (sedikit paralaks) dan muncul lagi saat digulir ke atas.
+class _CoverScroll extends StatefulWidget {
+  const _CoverScroll({required this.hero, required this.children, required this.sheetColor, required this.sheetRadius});
+  final Widget hero;
+  final List<Widget> children;
+  final Color sheetColor;
+  final double sheetRadius;
+
+  @override
+  State<_CoverScroll> createState() => _CoverScrollState();
+}
+
+class _CoverScrollState extends State<_CoverScroll> {
+  final _c = ScrollController();
+
+  /// Tinggi pemandangan yang terukur (bisa lebih dari sepertiga layar kalau huruf diperbesar).
+  double? _heroH;
+
+  /// Lembaran naik sedikit menutupi ujung bawah pemandangan.
+  static const overlap = 22.0;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  double get _offset => _c.hasClients ? max(0, _c.offset) : 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final top = mq.padding.top;
+    final heroMin = max(mq.size.height / 3, 250.0) + top + overlap;
+    final heroH = max(_heroH ?? heroMin, heroMin);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final raw = _c.hasClients ? _c.offset : 0.0;
+    return Stack(
       children: [
-        _Header(store: store, onMe: onMe),
-        const SizedBox(height: 18),
-        ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: onFocus, focusLabel: focusLabel),
-        _Appear(
-          child: store.heavyDayOffer.isNotEmpty
-              ? Padding(
-                  key: const ValueKey('berat'),
-                  padding: const EdgeInsets.only(top: 12),
-                  child: HeavyDayCard(store: store, tasks: store.heavyDayOffer),
-                )
-              : null,
-        ),
-        // Kosong: tidak ada ajakan di sini; tombol + di bawah sudah jadi tempat menulis.
-        if (tasks.isNotEmpty) ...[const SizedBox(height: 22), TaskTimeline(store: store, tasks: tasks)],
-        const SizedBox(height: 22),
-        MoodCard(store: store, day: d),
-        _Appear(
-          child: switch (store.nudgeNow()) {
-            final n? => Padding(
-              key: ValueKey(n),
-              padding: const EdgeInsets.only(top: 12),
-              child: NudgeCard(store: store, nudge: n),
+        CustomScrollView(
+          controller: _c,
+          slivers: [
+            SliverToBoxAdapter(child: SizedBox(height: heroH - overlap)),
+            SliverToBoxAdapter(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.sheetColor,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(widget.sheetRadius)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children),
+                ),
+              ),
             ),
-            null => null,
-          },
+            // Sisa ruang supaya lembaran tetap rapat walau isinya pendek.
+            SliverFillRemaining(hasScrollBody: false, child: ColoredBox(color: widget.sheetColor)),
+          ],
         ),
-        const SizedBox(height: 12),
-        BodyCard(store: store, day: d),
+        // Pemandangan di atas, tapi terpotong tepat di tepi lembaran: lembaran terlihat menutupinya.
+        // Gambarnya tidak menangkap sentuhan, jadi geser di area kosong tetap menggulir; tombol dan nama tetap bisa diketuk.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, child) {
+              final o = _c.hasClients ? _c.offset : raw;
+              return ClipPath(
+                clipper: _AboveSheet(sheetTop: heroH - overlap - o, radius: widget.sheetRadius),
+                child: Transform.translate(offset: Offset(0, -max(0.0, o) * (reduce ? 1 : .5)), child: child),
+              );
+            },
+            child: _MeasureHeight(
+              onHeight: (h) {
+                if (h != _heroH) setState(() => _heroH = h);
+              },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: heroMin),
+                child: MediaQuery(
+                  data: mq.copyWith(padding: mq.padding.copyWith(bottom: overlap)),
+                  child: widget.hero,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Status bar: begitu lembaran sampai di atas, beri latar supaya isinya tidak bertabrakan dengan jam dan sinyal.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top,
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) {
+                final covered = (_offset - (heroH - overlap - top - 24)) / 24;
+                return ColoredBox(color: widget.sheetColor.withValues(alpha: covered.clamp(0.0, 1.0)));
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Area di atas tepi lembaran, termasuk sudut di luar lengkung atasnya.
+class _AboveSheet extends CustomClipper<Path> {
+  const _AboveSheet({required this.sheetTop, required this.radius});
+  final double sheetTop, radius;
+
+  @override
+  Path getClip(Size size) {
+    final above = Path()..addRect(Rect.fromLTRB(0, 0, size.width, max(0, sheetTop + radius)));
+    final sheet = Path()
+      ..addRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTRB(0, sheetTop, size.width, sheetTop + radius * 3),
+          topLeft: Radius.circular(radius),
+          topRight: Radius.circular(radius),
+        ),
+      );
+    return Path.combine(PathOperation.difference, above, sheet);
+  }
+
+  @override
+  bool shouldReclip(_AboveSheet old) => old.sheetTop != sheetTop || old.radius != radius;
+}
+
+/// Melaporkan tinggi anaknya setelah tata letak (untuk jarak di atas lembaran).
+class _MeasureHeight extends SingleChildRenderObjectWidget {
+  const _MeasureHeight({required this.onHeight, super.child});
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMeasureHeight(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasureHeight renderObject) => renderObject.onHeight = onHeight;
+}
+
+class _RenderMeasureHeight extends RenderProxyBox {
+  _RenderMeasureHeight(this.onHeight);
+  ValueChanged<double> onHeight;
+  double? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final h = size.height;
+    if (h == _last) return;
+    _last = h;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(h));
+  }
+}
+
+/// Isi pemandangan: tanggal, sapaan (ketuk untuk ganti nama), kata hari ini, dan Mulai fokus.
+class _TodayHero extends StatelessWidget {
+  const _TodayHero({required this.store, required this.tasks, required this.onMe, required this.onFocus, this.focusLabel});
+  final BeresStore store;
+  final List<Task> tasks;
+  final VoidCallback onMe, onFocus;
+  final ValueListenable<String?>? focusLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final mq = MediaQuery.of(context);
+    final total = tasks.length, done = tasks.where((t) => t.done).length;
+    final day = store.today;
+    return Stack(
+      // passthrough: tinggi minimum (sepertiga layar) sampai ke kolom, jadi sapaan di atas dan tombol di bawah.
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: LivingScene(progress: total == 0 ? 0 : done / total, mood: store.moodOn(day), done: done),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, mq.padding.top + 14, 16, mq.padding.bottom + 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _Header(store: store, onMe: onMe),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 14),
+                  IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: Text(
+                        sayingFor(day),
+                        style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 24 : 19, height: 1.1, color: k.ink.withValues(alpha: .86)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ValueListenableBuilder<String?>(
+                    valueListenable: focusLabel ?? const _NoLabel(),
+                    builder: (context, left, _) => FilledButton.icon(
+                      onPressed: onFocus,
+                      iconAlignment: IconAlignment.end,
+                      icon: Icon(left == null ? Icons.arrow_forward_rounded : Icons.timer_rounded, size: 18),
+                      label: Text(left == null ? 'Mulai fokus' : 'Lanjut fokus · $left', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: k.strong,
+                        foregroundColor: k.onStrong,
+                        minimumSize: const Size(44, 42),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -124,9 +363,11 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${hariNama[today.weekday - 1]}, ${today.day} ${bulanNama[today.month - 1]}',
-          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: k.muted),
+        IgnorePointer(
+          child: Text(
+            '${hariNama[today.weekday - 1]}, ${today.day} ${bulanNama[today.month - 1]}',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: k.muted),
+          ),
         ),
         const SizedBox(height: 4),
         // Judul layar = sapaan. Ketuk untuk mengisi atau mengganti nama.
@@ -159,8 +400,8 @@ class _Header extends StatelessWidget {
 // Pemandangan + rencana
 // ======================================================================
 
-/// Kartu utama: pemandangan khas tema yang mataharinya (bulan, di Midnight) naik seiring tugas beres,
-/// lalu ringkasan rencana dengan bar dan persen.
+/// Ringkasan rencana dengan bar dan persen. Pemandangannya (matahari naik seiring tugas beres)
+/// sekarang di bagian atas layar Hari ini, di belakang sapaan.
 class ScenePlanCard extends StatelessWidget {
   const ScenePlanCard({super.key, required this.store, required this.day, required this.tasks, required this.onFocus, this.focusLabel});
   final BeresStore store;
@@ -195,57 +436,6 @@ class ScenePlanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            // Tumbuh sedikit kalau huruf diperbesar, supaya tombol tetap muat.
-            height: 168 + max(0, MediaQuery.textScalerOf(context).scale(14) - 14) * 1.6,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                LivingScene(progress: ratio, mood: store.moodOn(day), done: done),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        child: ExcludeSemantics(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.topLeft,
-                            child: Text(
-                              sayingFor(day),
-                              style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 32 : 25, height: 1.05, color: k.ink),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      ValueListenableBuilder<String?>(
-                        valueListenable: focusLabel ?? const _NoLabel(),
-                        builder: (context, left, _) => FilledButton.icon(
-                          onPressed: onFocus,
-                          iconAlignment: IconAlignment.end,
-                          icon: Icon(left == null ? Icons.arrow_forward_rounded : Icons.timer_rounded, size: 18),
-                          label: Text(
-                            left == null ? 'Mulai fokus' : 'Lanjut fokus · $left',
-                            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: k.strong,
-                            foregroundColor: k.onStrong,
-                            minimumSize: const Size(44, 42),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(k.controlRadius)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
             child: Column(
