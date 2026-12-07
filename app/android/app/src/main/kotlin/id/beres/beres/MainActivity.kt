@@ -15,13 +15,17 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var player: MediaPlayer? = null
     private var steps: StepCounter? = null
+    private var tilt: Tilt? = null
     private var notifyPermission: ((Int, IntArray) -> Boolean)? = null
+    private var locationPermission: ((Int, IntArray) -> Boolean)? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         configureShare(flutterEngine)
         steps = StepCounter(this, flutterEngine.dartExecutor.binaryMessenger)
+        tilt = Tilt(this, flutterEngine.dartExecutor.binaryMessenger)
         notifyPermission = Reminders.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        locationPermission = LocationBridge.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // Suara latar Fokus: satu file OGG yang diulang terus (MediaPlayer mengulang OGG tanpa jeda).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "beres/ambient").setMethodCallHandler { call, result ->
             try {
@@ -142,13 +146,16 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (steps?.onPermissionResult(requestCode, grantResults) != true && notifyPermission?.invoke(requestCode, grantResults) != true) {
+        if (steps?.onPermissionResult(requestCode, grantResults) != true && notifyPermission?.invoke(requestCode, grantResults) != true &&
+            locationPermission?.invoke(requestCode, grantResults) != true
+        ) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         }
     }
 
     override fun onDestroy() {
         steps?.detach()
+        tilt?.stop()
         releasePlayer()
         super.onDestroy()
     }

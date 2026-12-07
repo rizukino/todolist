@@ -21,6 +21,7 @@ import 'widget_preview.dart';
 import 'home_screen.dart';
 import 'today.dart';
 import 'wellness_ui.dart';
+import 'weather_ui.dart';
 import 'widgets.dart';
 
 TextStyle _title(BeresTokens k) => k.display.copyWith(color: k.ink, height: 1.08);
@@ -1200,6 +1201,13 @@ class MeView extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
+              ListTile(
+                leading: Icon(Icons.wb_cloudy_rounded, color: k.muted),
+                title: const Text('Cuaca', style: TextStyle(fontWeight: FontWeight.w600)),
+                trailing: Text(weatherSourceLabel(store), style: TextStyle(color: k.muted)),
+                onTap: () => showWeatherSetup(context, store),
+              ),
+              Divider(height: 1, color: k.line),
               ListTile(
                 leading: Icon(Icons.badge_rounded, color: k.muted),
                 title: const Text('Nama', style: TextStyle(fontWeight: FontWeight.w600)),

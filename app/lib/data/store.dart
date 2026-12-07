@@ -8,6 +8,7 @@ import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
 import '../domain/streak.dart';
 import '../domain/task.dart';
+import '../domain/weather.dart';
 import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
 import 'repository.dart';
@@ -52,6 +53,53 @@ class BeresStore extends ChangeNotifier {
   /// Hitung juga saat Beres tertutup (Android, dengan notifikasi kecil yang menetap). Menyala bersama hitung langkah.
   bool stepsBackground = true;
   StepLog? _stepLog;
+
+  /// Cuaca asli untuk pemandangan. [weatherSource]: 'auto' (lokasi perkiraan HP), 'city' (kota pilihan), atau null.
+  WeatherNow? weather;
+  String? weatherSource;
+  City? weatherCity;
+
+  /// Langit pemandangan dari cuaca asli selama datanya belum lebih dari 3 jam; null = ikut mood.
+  SceneSky? get sceneSky {
+    final w = weather;
+    if (weatherSource == null || w == null || !w.freshAt(now)) return null;
+    return SceneSky.fromWeather(w, now);
+  }
+
+  void setWeather(WeatherNow w) {
+    weather = w;
+    _saveWeather();
+    notifyListeners();
+  }
+
+  void setWeatherSource(String? source, {City? city}) {
+    weatherSource = source;
+    weatherCity = source == 'city' ? city : null;
+    if (source == null) weather = null;
+    _saveWeather();
+    notifyListeners();
+  }
+
+  void _saveWeather() => persist?.call(
+    'weather_v1',
+    jsonEncode({
+      'src': weatherSource,
+      if (weatherCity case final c?) 'city': {'name': c.name, 'region': c.region, 'lat': c.lat, 'lon': c.lon},
+      'now': ?weather?.toJson(),
+    }),
+  );
+
+  void loadWeather(String? raw) {
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      weatherSource = m['src'] as String?;
+      if (m['city'] case {'name': final String n, 'lat': final num lat, 'lon': final num lon} && final Map<String, dynamic> c) {
+        weatherCity = (name: n, region: c['region'] as String? ?? '', lat: lat.toDouble(), lon: lon.toDouble());
+      }
+      if (m['now'] is Map<String, dynamic>) weather = WeatherNow.fromJson(m['now'] as Map<String, dynamic>);
+    } catch (_) {}
+  }
 
   /// Pengingat badan (makan, minum air, tidur) dan apakah izin notifikasi sudah pernah diminta.
   CareSettings care = const CareSettings();

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/store.dart';
 import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
+import '../domain/weather.dart';
 import '../domain/task.dart';
 import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
@@ -17,6 +18,7 @@ import 'home_screen.dart';
 import 'streak_ui.dart';
 import 'swipe.dart';
 import 'task_detail_screen.dart';
+import 'weather_ui.dart';
 import 'wellness_ui.dart';
 import 'widgets.dart';
 
@@ -58,7 +60,7 @@ class TodayView extends StatelessWidget {
     final k = BeresTokens.of(context);
     // Ikon status bar mengikuti langit pemandangan (gelap di atas langit terang, terang di Midnight).
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: k.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: k.isDark || (store.sceneSky?.night ?? false) ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: _CoverScroll(
         hero: _TodayHero(store: store, tasks: tasks, onMe: onMe, onFocus: onFocus, focusLabel: focusLabel),
         sheetColor: k.bg,
@@ -268,17 +270,22 @@ class _TodayHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = BeresTokens.of(context);
+    final base = BeresTokens.of(context);
     final mq = MediaQuery.of(context);
     final total = tasks.length, done = tasks.where((t) => t.done).length;
     final day = store.today;
-    return Stack(
+    // Malam di tema terang: teks di atas pemandangan jadi terang supaya tetap terbaca di langit gelap.
+    final night = (store.sceneSky?.night ?? false) && !base.isDark;
+    final k = night
+        ? base.copyWith(ink: const Color(0xFFFBF4F0), muted: base.id == BeresThemeId.mekar ? const Color(0xFFEBD3DD) : const Color(0xFFD5E0D6))
+        : base;
+    final hero = Stack(
       // passthrough: tinggi minimum (sepertiga layar) sampai ke kolom, jadi sapaan di atas dan tombol di bawah.
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
           child: IgnorePointer(
-            child: LivingScene(progress: total == 0 ? 0 : done / total, mood: store.moodOn(day), done: done),
+            child: LivingScene(progress: total == 0 ? 0 : done / total, mood: store.moodOn(day), sky: store.sceneSky, done: done),
           ),
         ),
         Padding(
@@ -288,12 +295,13 @@ class _TodayHero extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _Header(store: store, onMe: onMe),
+              _Header(store: store, onMe: onMe, onScene: night),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Kutipan disembunyikan sementara; tempat ini nanti untuk cuaca.
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
+                  _WeatherLine(store: store),
+                  const SizedBox(height: 8),
                   ValueListenableBuilder<String?>(
                     valueListenable: focusLabel ?? const _NoLabel(),
                     builder: (context, left, _) => FilledButton.icon(
@@ -318,6 +326,12 @@ class _TodayHero extends StatelessWidget {
         ),
       ],
     );
+    return night
+        ? Theme(
+            data: Theme.of(context).copyWith(extensions: [k]),
+            child: hero,
+          )
+        : hero;
   }
 }
 
@@ -340,10 +354,66 @@ class _Appear extends StatelessWidget {
   );
 }
 
+/// Satu baris cuaca di pemandangan ("Hujan di Bandung, 24°"). Belum diatur: ajakan kecil untuk menyalakannya.
+class _WeatherLine extends StatelessWidget {
+  const _WeatherLine({required this.store});
+  final BeresStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final w = store.weather;
+    final fresh = w != null && w.freshAt(store.now);
+    final icon = !fresh
+        ? Icons.wb_cloudy_outlined
+        : switch (w.sky) {
+            Sky.cerah => w.isDay ? Icons.wb_sunny_rounded : Icons.bedtime_rounded,
+            Sky.berawan => Icons.cloud_rounded,
+            Sky.kabut => Icons.cloud_rounded,
+            Sky.gerimis => Icons.grain_rounded,
+            Sky.hujan => Icons.water_drop_rounded,
+            Sky.badai => Icons.bolt_rounded,
+          };
+    final text = fresh ? w.line : (store.weatherSource == null ? 'Tampilkan cuaca di sini' : 'Cuaca belum terbaca');
+    return Semantics(
+      button: true,
+      hint: 'Atur cuaca',
+      child: InkWell(
+        onTap: () => showWeatherSetup(context, store),
+        borderRadius: BorderRadius.circular(k.controlRadius),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: k.ink),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: fresh ? k.ink : k.muted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
-  const _Header({required this.store, required this.onMe});
+  const _Header({required this.store, required this.onMe, this.onScene = false});
   final BeresStore store;
   final VoidCallback onMe;
+
+  /// Di atas langit malam: tombol teks memakai tinta terang, bukan warna strong.
+  final bool onScene;
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +445,7 @@ class _Header extends StatelessWidget {
           TextButton(
             onPressed: () => editName(context, store),
             style: TextButton.styleFrom(
-              foregroundColor: _textStrong(k),
+              foregroundColor: onScene ? k.ink : _textStrong(k),
               padding: EdgeInsets.zero,
               minimumSize: const Size(44, 40),
               alignment: Alignment.centerLeft,
@@ -520,12 +590,15 @@ class _PlanBar extends StatelessWidget {
 /// Pemandangan yang digambar sendiri: punggung bukit berlapis, kabut, dan matahari (bulan di Midnight)
 /// yang naik dari cakrawala ke puncak langit mengikuti [progress] 0..1.
 class LandscapePainter extends CustomPainter {
-  LandscapePainter(this.k, {required this.progress, this.mood, this.grown = 0, this.t = .3});
+  LandscapePainter(this.k, {required this.progress, this.mood, this.sky, this.grown = 0, this.t = .3});
   final BeresTokens k;
   final double progress;
 
-  /// Mood hari itu (1 berat sampai 5 baik) menentukan cuaca; null = langit biasa.
+  /// Mood hari itu (1 berat sampai 5 baik) menentukan cuaca kalau tidak ada cuaca asli; null = langit biasa.
   final int? mood;
+
+  /// Cuaca asli di lokasi user (menggantikan mood untuk langit), termasuk malam, badai, kabut, dan musim.
+  final SceneSky? sky;
 
   /// Jumlah tugas beres (boleh pecahan saat sedang tumbuh): tiap satu menambah pohon, rumah menyala, atau semak teh.
   final double grown;
@@ -560,6 +633,24 @@ class LandscapePainter extends CustomPainter {
         k.accent,
       ),
     };
+    final mood = sky?.level ?? this.mood;
+    // Malam di tema terang: langit ungu/hijau tua dan bulan sabit. Midnight sudah selalu malam.
+    final night = (sky?.night ?? false) && k.id != BeresThemeId.tangguh;
+    if (night) {
+      final (top, low, hill) = k.id == BeresThemeId.mekar
+          ? (const Color(0xFF2E1F3A), const Color(0xFF6B3F5E), const Color(0xFF2A1B2E))
+          : (const Color(0xFF18232A), const Color(0xFF3A4A45), const Color(0xFF142019));
+      skyTop = Color.lerp(skyTop, top, .88)!;
+      skyLow = Color.lerp(skyLow, low, .8)!;
+      ridges = [for (final (i, r) in ridges.indexed) Color.lerp(r, hill, .45 + i * .08)!];
+      sunColor = const Color(0xFFF4EEE2);
+    }
+    // Kemarau: bukit sedikit lebih kering dan hangat. Musim hujan: kabut di kaki bukit lebih tebal.
+    final dry = sky?.dry ?? false;
+    if (dry) {
+      ridges = [for (final r in ridges) Color.lerp(r, const Color(0xFFD8B47C), k.isDark ? .05 : .13)!];
+    }
+    final mistAlpha = sky == null ? .45 : (dry ? .28 : .58);
     // Hari yang berat: langit lebih kelabu.
     final gloom = switch (mood) {
       1 => .38,
@@ -585,9 +676,9 @@ class LandscapePainter extends CustomPainter {
 
     // Bintang (Midnight) atau kelopak melayang (Sakura): posisi tetap dari angka acak berbenih.
     final rnd = Random(7);
-    if (k.id == BeresThemeId.tangguh) {
+    if (k.id == BeresThemeId.tangguh || night) {
       final star = Paint()..color = const Color(0xFFEAF0F8);
-      for (var i = 0; i < 26; i++) {
+      for (var i = 0; i < (night ? 18 : 26); i++) {
         final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * horizon * .9);
         c.drawCircle(p, rnd.nextDouble() * 1.1 + .4, star..color = star.color.withValues(alpha: .35 + rnd.nextDouble() * .5));
       }
@@ -604,9 +695,11 @@ class LandscapePainter extends CustomPainter {
             .createShader(Rect.fromCircle(center: sun, radius: sunR * 2.6)),
     );
     c.drawCircle(sun, sunR, Paint()..color = sunColor);
-    if (k.id == BeresThemeId.tangguh) {
+    if (k.id == BeresThemeId.tangguh || night) {
       // Bulan sabit: lingkaran langit menutup sebagian bulan.
       c.drawCircle(sun + Offset(sunR * .45, -sunR * .25), sunR * .9, Paint()..color = Color.lerp(skyTop, skyLow, (sun.dy / h).clamp(0, 1))!);
+    }
+    if (k.id == BeresThemeId.tangguh) {
       // Garis cahaya oranye di cakrawala.
       c.drawRect(
         Rect.fromLTWH(0, horizon - 6, w, 18),
@@ -619,10 +712,11 @@ class LandscapePainter extends CustomPainter {
       );
     }
 
-    if (mood == 5 && !k.isDark) _rays(c, sun, sunR, sunColor);
-    if (mood != null && mood! <= 3) _clouds(c, s, mood!);
-    if (mood == 4 && !k.isDark) _birds(c, s);
-    if (mood == 5 && k.isDark) _shootingStar(c, s);
+    final dark = k.isDark || night;
+    if (mood == 5 && !dark) _rays(c, sun, sunR, sunColor);
+    if (mood != null && mood <= 3) _clouds(c, s, mood, night: night);
+    if (mood == 4 && !dark) _birds(c, s);
+    if ((mood == 5 || (mood == 4 && night)) && dark) _shootingStar(c, s);
 
     // Empat punggung bukit, makin dekat makin gelap dan makin rendah.
     for (var layer = 0; layer < 4; layer++) {
@@ -658,7 +752,11 @@ class LandscapePainter extends CustomPainter {
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [skyLow.withValues(alpha: 0), skyLow.withValues(alpha: .45), skyLow.withValues(alpha: 0)],
+              colors: [
+                skyLow.withValues(alpha: 0),
+                skyLow.withValues(alpha: mistAlpha),
+                skyLow.withValues(alpha: 0),
+              ],
             ).createShader(mist),
         );
       }
@@ -694,12 +792,14 @@ class LandscapePainter extends CustomPainter {
           ..restore();
       }
     }
-    if (mood != null && mood! <= 2) _rain(c, s, mood == 1 ? 64 : 30);
+    if (sky?.fog ?? false) _fog(c, s, skyLow);
+    if (mood != null && mood <= 2) _rain(c, s, mood == 1 ? 64 : 30);
+    if (sky?.storm ?? false) _lightning(c, s);
   }
 
   double _frac(double v) => v - v.floorToDouble();
 
-  void _clouds(Canvas c, Size s, int mood) {
+  void _clouds(Canvas c, Size s, int mood, {bool night = false}) {
     final w = s.width, h = s.height;
     final n = switch (mood) {
       1 => 4,
@@ -708,6 +808,8 @@ class LandscapePainter extends CustomPainter {
     };
     final color = k.isDark
         ? const Color(0xFF2B3B5A)
+        : night
+        ? const Color(0xFF55485E)
         : mood <= 2
         ? const Color(0xFFE6E4EA)
         : Colors.white;
@@ -724,6 +826,42 @@ class LandscapePainter extends CustomPainter {
       c.drawCircle(Offset(x + cw * .34, y + ch * .1), ch * .62, p);
       c.drawCircle(Offset(x + cw * .62, y + ch * .02), ch * .8, p);
     }
+  }
+
+  /// Kabut: pita tipis yang bergeser pelan di depan bukit.
+  void _fog(Canvas c, Size s, Color tone) {
+    final w = s.width, h = s.height;
+    for (var i = 0; i < 3; i++) {
+      final y = h * (.5 + i * .12);
+      final dx = (_frac(t * (1 + i) + i * .3) - .5) * w * .3;
+      final r = Rect.fromLTWH(-w * .2 + dx, y, w * 1.4, h * .09);
+      c.drawRRect(
+        RRect.fromRectAndRadius(r, Radius.circular(h * .05)),
+        Paint()..shader = LinearGradient(colors: [tone.withValues(alpha: 0), tone.withValues(alpha: .55), tone.withValues(alpha: 0)]).createShader(r),
+      );
+    }
+  }
+
+  /// Badai: kilat sesekali (berhenti kalau gerakan dikurangi, karena t tetap).
+  void _lightning(Canvas c, Size s) {
+    final f = _frac(t * 9);
+    if (f > .035) return;
+    final a = 1 - f / .035;
+    c.drawRect(Offset.zero & s, Paint()..color = Colors.white.withValues(alpha: .22 * a));
+    final w = s.width, h = s.height;
+    final x = w * (.25 + _frac(t * 3.7) * .3);
+    c.drawPath(
+      Path()
+        ..moveTo(x, h * .08)
+        ..lineTo(x - w * .03, h * .24)
+        ..lineTo(x + w * .01, h * .25)
+        ..lineTo(x - w * .025, h * .42),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xFFFFF6D8).withValues(alpha: a),
+    );
   }
 
   void _rain(Canvas c, Size s, int n) {
@@ -921,16 +1059,19 @@ class LandscapePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(LandscapePainter o) => o.progress != progress || o.k != k || o.mood != mood || o.grown != grown || o.t != t;
+  bool shouldRepaint(LandscapePainter o) => o.progress != progress || o.k != k || o.mood != mood || o.sky != sky || o.grown != grown || o.t != t;
 }
 
 /// Pemandangan yang hidup: cuaca bergerak pelan dan elemen tumbuh setiap ada tugas yang beres.
 /// Gerakan berhenti saat pengguna meminta animasi dikurangi.
 class LivingScene extends StatefulWidget {
-  const LivingScene({super.key, required this.progress, required this.mood, required this.done});
+  const LivingScene({super.key, required this.progress, required this.mood, required this.done, this.sky});
   final double progress;
   final int? mood;
   final int done;
+
+  /// Cuaca asli; kalau ada, langit mengikuti ini, bukan mood.
+  final SceneSky? sky;
 
   @override
   State<LivingScene> createState() => _LivingSceneState();
@@ -940,7 +1081,7 @@ class _LivingSceneState extends State<LivingScene> with SingleTickerProviderStat
   late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 60));
 
   void _sync() {
-    final still = MediaQuery.of(context).disableAnimations || widget.mood == null;
+    final still = MediaQuery.of(context).disableAnimations || (widget.mood == null && widget.sky?.level == null);
     if (still) {
       _loop.stop();
     } else if (!_loop.isAnimating) {
@@ -967,7 +1108,9 @@ class _LivingSceneState extends State<LivingScene> with SingleTickerProviderStat
   }
 
   String _describe(BuildContext context) {
-    final weather = switch (widget.mood) {
+    final weather = switch (widget.sky?.level ?? widget.mood) {
+      _ when widget.sky?.storm ?? false => 'badai petir',
+      _ when widget.sky?.fog ?? false => 'berkabut',
       1 => 'hujan',
       2 => 'gerimis',
       3 => 'berawan',
@@ -981,7 +1124,7 @@ class _LivingSceneState extends State<LivingScene> with SingleTickerProviderStat
       BeresThemeId.kalem => 'semak teh',
     };
     final n = min(widget.done, LandscapePainter.maxGrown);
-    return ['Pemandangan', ?weather, if (n > 0) '$n $thing'].join(', ');
+    return ['Pemandangan', if (widget.sky?.night ?? false) 'malam', ?weather, if (n > 0) '$n $thing'].join(', ');
   }
 
   @override
@@ -1002,7 +1145,7 @@ class _LivingSceneState extends State<LivingScene> with SingleTickerProviderStat
           builder: (_, v, _) => AnimatedBuilder(
             animation: _loop,
             builder: (_, _) => CustomPaint(
-              painter: LandscapePainter(k, progress: v, mood: widget.mood, grown: grown, t: _loop.isAnimating ? _loop.value : .3),
+              painter: LandscapePainter(k, progress: v, mood: widget.mood, sky: widget.sky, grown: grown, t: _loop.isAnimating ? _loop.value : .3),
             ),
           ),
         ),

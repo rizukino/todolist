@@ -10,6 +10,7 @@ import '../theme/beres_theme.dart';
 import '../platform/notify.dart';
 import '../platform/steps.dart';
 import 'breathe.dart';
+import 'water_screen.dart';
 import 'widgets.dart';
 
 Color _textStrong(BeresTokens k) => k.isDark ? k.primary : k.strong;
@@ -229,7 +230,36 @@ class BodyCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          label('Air'),
+          Row(
+            children: [
+              Expanded(child: label('Air')),
+              // Wadah air layar penuh; deretan gelas di bawahnya tetap menambah satu gelas per ketukan.
+              Flexible(
+                flex: 3,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => WaterScreen(store: store, day: day),
+                        ),
+                      ),
+                      icon: const Icon(Icons.water_drop_rounded, size: 16),
+                      label: const Text('Lihat wadah', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      style: TextButton.styleFrom(
+                        foregroundColor: _textStrong(k),
+                        minimumSize: const Size(44, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           _Water(store: store, day: day, glasses: b.water),
           const SizedBox(height: 16),
           label('Tidur semalam (jam)'),

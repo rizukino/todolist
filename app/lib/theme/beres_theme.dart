@@ -178,13 +178,13 @@ class BeresTokens extends ThemeExtension<BeresTokens> {
   };
 
   @override
-  BeresTokens copyWith({BeresThemeId? voice}) => BeresTokens(
+  BeresTokens copyWith({BeresThemeId? voice, Color? ink, Color? muted}) => BeresTokens(
     id: id,
     voice: voice ?? this.voice,
     bg: bg,
     surface: surface,
-    ink: ink,
-    muted: muted,
+    ink: ink ?? this.ink,
+    muted: muted ?? this.muted,
     primary: primary,
     strong: strong,
     onStrong: onStrong,

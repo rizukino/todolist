@@ -9,6 +9,7 @@ import 'data/store.dart';
 import 'platform/home_widget.dart';
 import 'platform/notify.dart';
 import 'platform/steps.dart';
+import 'platform/weather.dart';
 import 'theme/beres_theme.dart';
 import 'ui/celebration.dart';
 import 'ui/home_screen.dart';
@@ -56,6 +57,7 @@ Future<void> main() async {
     ..userName = await read('name') ?? ''
     ..loadFocusAudio(await read('focus_audio'))
     ..loadCare(await read('care_v1'))
+    ..loadWeather(await read('weather_v1'))
     ..loadExtras(
       habitsClean: await read('habits_clean') == 'true',
       habitsJson: await read('habits_v1'),
@@ -69,6 +71,7 @@ Future<void> main() async {
   await store.load();
   HomeWidgetSync(store); // widget layar utama Android; di platform lain tidak melakukan apa-apa
   StepSync(store); // langkah kaki dari sensor Android, hanya kalau user menyalakannya
+  WeatherSync(store); // cuaca asli untuk pemandangan, kalau user menyalakannya
   NotifySync(store); // notifikasi pengingat tugas dan pengingat badan (Android)
 }
 

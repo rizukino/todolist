@@ -3,6 +3,8 @@
     <!-- Langkah kaki dari sensor HP. Diminta hanya saat user mengetuk "Hitung langkah". Tidak ada izin lokasi. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
+    <!-- Cuaca di pemandangan: lokasi perkiraan setingkat kota (bukan GPS presisi), diminta saat user mengetuk "Pakai lokasi HP". -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Notifikasi pengingat tugas dan pengingat badan. Izin diminta saat user menyalakan pengingat. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Pasang ulang pengingat setelah HP dinyalakan ulang. -->
