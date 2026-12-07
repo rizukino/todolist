@@ -22,8 +22,10 @@ class WaterScreen extends StatefulWidget {
 }
 
 class _WaterScreenState extends State<WaterScreen> with SingleTickerProviderStateMixin {
-  late final _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..addListener(_step);
-  double _target = 0, _angle = 0, _vel = 0;
+  final _m = FlaskMotion();
+  late final _ticker = createTicker(_tick);
+  Duration _prev = Duration.zero;
+  double _target = 0;
   bool _moving = false;
 
   @override
@@ -32,26 +34,38 @@ class _WaterScreenState extends State<WaterScreen> with SingleTickerProviderStat
     final still = context.reduceMotion;
     if (still && _moving) {
       _moving = false;
-      _wave.stop();
+      _ticker.stop();
       stopTilt();
-      _angle = _vel = _target = 0;
+      _m.reset();
     } else if (!still && !_moving) {
       _moving = true;
-      _wave.repeat();
-      startTilt((a) => _target = a.clamp(-.75, .75));
+      _prev = Duration.zero;
+      _ticker.start();
+      startTilt((a) => _target = a);
     }
   }
 
-  /// Pegas sederhana: sudut air menyusul kemiringan HP, sedikit lewat lalu tenang (ombak kecil saat digoyang).
-  void _step() {
-    _vel = _vel * .86 + (_target - _angle) * .09;
-    _angle += _vel;
+  /// Pegas per detik (tidak ikut kecepatan layar): air menyusul arah gravitasi, sedikit lewat lalu tenang.
+  /// Sudut boleh berputar penuh; selisihnya selalu diambil lewat jalan terpendek.
+  void _tick(Duration elapsed) {
+    final dt = ((elapsed - _prev).inMicroseconds / 1e6).clamp(0.0, 1 / 30);
+    _prev = elapsed;
+    final m = _m;
+    final diff = atan2(sin(_target - m.angle), cos(_target - m.angle));
+    m.vel += (diff * 46 - m.vel * 7.5) * dt;
+    m.angle += m.vel * dt;
+    m.phase = elapsed.inMicroseconds / 1e6 * 2 * pi / 2.6;
+    // Ombak membesar saat HP digoyang, lalu surut perlahan.
+    final want = 3.0 + min(m.vel.abs() * 4.5, 8.0);
+    m.swell += (want - m.swell) * (1 - exp(-dt * (want > m.swell ? 6 : 1.6)));
+    m.changed();
   }
 
   @override
   void dispose() {
     stopTilt();
-    _wave.dispose();
+    _ticker.dispose();
+    _m.dispose();
     super.dispose();
   }
 
@@ -96,17 +110,9 @@ class _WaterScreenState extends State<WaterScreen> with SingleTickerProviderStat
                                   tween: Tween(end: glasses / waterGoal),
                                   duration: context.motion(const Duration(milliseconds: 900)),
                                   curve: Motion.spring,
-                                  builder: (_, level, _) => AnimatedBuilder(
-                                    animation: _wave,
-                                    builder: (_, _) => CustomPaint(
-                                      painter: FlaskPainter(
-                                        k,
-                                        level: level,
-                                        angle: _angle,
-                                        phase: _wave.value * 2 * pi,
-                                        swell: _moving ? 3.5 + min(_vel.abs() * 260, 9) : 0,
-                                      ),
-                                    ),
+                                  // Hanya kanvas yang digambar ulang tiap frame, bukan seluruh layar.
+                                  builder: (_, level, _) => CustomPaint(
+                                    painter: FlaskPainter(k, level: level, motion: _moving ? _m : null),
                                   ),
                                 ),
                               ),
@@ -157,23 +163,32 @@ class _WaterScreenState extends State<WaterScreen> with SingleTickerProviderStat
 /// Warna air: biru yang sedikit diwarnai tema, supaya tetap terbaca sebagai air di ketiga tema.
 Color waterColor(BeresTokens k) => Color.lerp(const Color(0xFF3E9BE0), k.primary, k.isDark ? .08 : .16)!;
 
+/// Gerak air yang berubah tiap frame (sudut gravitasi, fase ombak, tinggi ombak).
+class FlaskMotion extends ChangeNotifier {
+  double angle = 0, vel = 0, phase = 0, swell = 0;
+
+  void reset() {
+    angle = vel = phase = swell = 0;
+    notifyListeners();
+  }
+
+  void changed() => notifyListeners();
+}
+
 /// Wadah bulat datar (tanpa bayangan): dinding tipis, air dua lapis ombak, satu garis per gelas.
+/// Air digambar dalam bingkai yang diputar mengikuti gravitasi, jadi isinya tetap sama di sudut berapa pun
+/// (HP dibalik = air di atas layar). Garis gelas menempel di wadah, tidak ikut berputar.
 class FlaskPainter extends CustomPainter {
-  FlaskPainter(this.k, {required this.level, this.angle = 0, this.phase = 0, this.swell = 0});
+  FlaskPainter(this.k, {required this.level, FlaskMotion? motion}) : _motion = motion, super(repaint: motion);
   final BeresTokens k;
 
   /// 0 kosong, 1 penuh (target tercapai); lebih dari 1 tetap penuh.
   final double level;
-
-  /// Kemiringan HP (radian); permukaan air diputar balik supaya tetap datar terhadap bumi.
-  final double angle;
-  final double phase;
-
-  /// Tinggi ombak (px); 0 = air diam.
-  final double swell;
+  final FlaskMotion? _motion;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final angle = _motion?.angle ?? 0, phase = _motion?.phase ?? 0, swell = _motion?.swell ?? 0;
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2 - 1;
     final ri = r - r * .045;
@@ -206,42 +221,44 @@ class FlaskPainter extends CustomPainter {
     final lv = level.clamp(0.0, 1.06);
     if (lv <= 0.001) return;
 
+    // Dalam bingkai gravitasi: permukaan selalu "datar" di y0, air di bawahnya.
     final y0 = c.dy + ri - 2 * ri * top * lv;
-    Path wave(double amp, double ph, double length) {
+    final span = ri * 2;
+    Path wave(double amp, double ph, double length, double drift) {
       final p = Path();
-      final from = c.dx - ri * 2, to = c.dx + ri * 2;
-      for (var x = from; x <= to; x += 4) {
-        final y = y0 + amp * sin((x - from) / length * 2 * pi + ph);
+      final from = c.dx - span, to = c.dx + span;
+      for (var x = from; x <= to + .1; x += 3) {
+        final u = (x - from) / length * 2 * pi;
+        // Dua gelombang bersilang: satu panjang, satu pendek berlawanan arah, supaya terasa cair.
+        final y = y0 + amp * (sin(u + ph) * .75 + sin(u * 2.3 - ph * drift) * .25);
         x == from ? p.moveTo(x, y) : p.lineTo(x, y);
       }
-      p
-        ..lineTo(to, c.dy + ri * 3)
-        ..lineTo(from, c.dy + ri * 3)
+      return p
+        ..lineTo(to, c.dy + span)
+        ..lineTo(from, c.dy + span)
         ..close();
-      final m = Matrix4.identity()
-        ..translateByDouble(c.dx, y0, 0, 1)
-        ..rotateZ(-angle)
-        ..translateByDouble(-c.dx, -y0, 0, 1);
-      return p.transform(m.storage);
     }
 
     final water = waterColor(k);
+    final back = wave(swell * 1.15, phase + pi * .8, ri * 1.4, 1.3);
+    final front = wave(swell, phase, ri * 1.1, 1.7);
     canvas
       ..save()
-      ..clipPath(inner);
-    final back = wave(swell * 1.2, phase + pi * .7, ri * 1.3);
-    final front = wave(swell, phase, ri * 1.05);
-    canvas
+      ..clipPath(inner)
+      ..translate(c.dx, c.dy)
+      ..rotate(-angle)
+      ..translate(-c.dx, -c.dy)
       ..drawPath(back, Paint()..color = water.withValues(alpha: .38))
       ..drawPath(front, Paint()..color = water)
-      ..save()
-      ..clipPath(front);
+      ..clipPath(front)
+      // Kembali ke bingkai wadah supaya garis gelas di dalam air tetap di tempatnya.
+      ..translate(c.dx, c.dy)
+      ..rotate(angle)
+      ..translate(-c.dx, -c.dy);
     ticks(Colors.white.withValues(alpha: .55));
-    canvas
-      ..restore()
-      ..restore();
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(FlaskPainter o) => o.level != level || o.angle != angle || o.phase != phase || o.swell != swell || o.k != k;
+  bool shouldRepaint(FlaskPainter o) => o.level != level || o._motion != _motion || o.k != k;
 }

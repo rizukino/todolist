@@ -41,10 +41,14 @@ class Tilt(context: Context, messenger: BinaryMessenger) : SensorEventListener {
 
     override fun onSensorChanged(e: SensorEvent) {
         val now = System.currentTimeMillis()
-        if (now - last < 30) return
+        if (now - last < 16) return
+        val x = e.values[0].toDouble()
+        val y = e.values[1].toDouble()
+        // HP tergeletak datar: arah gravitasi di layar tidak jelas, pakai sudut terakhir supaya air tidak bergetar.
+        if (x * x + y * y < 2.5 * 2.5) return
         last = now
-        // Sudut miring layar (radian): 0 saat tegak, positif saat HP dimiringkan ke kanan.
-        channel.invokeMethod("tilt", atan2(-e.values[0].toDouble(), e.values[1].toDouble()))
+        // Sudut putar layar terhadap gravitasi (radian, -pi..pi): 0 tegak, positif diputar searah jarum jam, pi terbalik.
+        channel.invokeMethod("tilt", atan2(-x, y))
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
