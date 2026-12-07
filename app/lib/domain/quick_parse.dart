@@ -183,6 +183,11 @@ QuickParse parseQuick(String input, DateTime now) {
     minutes = _partOfDay[(m[2] ?? m[3])!.toLowerCase()];
   });
 
+  // "pas di pagi harinya", "siangnya": bagian hari tanpa mengubah tanggal.
+  if (minutes == null) {
+    take(r'\s(?:(?:pas|di|pada|waktu)\s+)*(pagi|siang|sore|malam)\s*(?:hari\s*nya|harinya|nya)(?=\s)', (m) => minutes = _partOfDay[m[1]!.toLowerCase()]);
+  }
+
   // Tanggal
   take(r'\s(?:hari\s+ini|hr\s+ini|nanti|sekarang|skrg)(?=\s)', (_) => due ??= today) ||
       take(r'\s(?:besok|bsk|besuk)(?=\s)', (_) => due = today.add(const Duration(days: 1))) ||
@@ -462,7 +467,11 @@ const _verbs = {
   'ambil',
   'antar',
   'anter',
+  'anterin',
+  'antarin',
+  'temenin',
   'jemput',
+  'jemputin',
   'bikin',
   'buat',
   'tulis',
@@ -619,6 +628,11 @@ String normalizeChat(String input) {
     'ngebenerin': 'benerin',
     'ngejemput': 'jemput',
     'nganter': 'anter',
+    'nganterin': 'anterin',
+    'nemenin': 'temenin',
+    'nemanin': 'temenin',
+    'besokannya': 'besoknya',
+    'esoknya': 'besoknya',
   };
   var s = input.replaceAllMapped(RegExp(r'[A-Za-z]+'), (m) => words[m[0]!.toLowerCase()] ?? m[0]!);
   // Ulang dengan angka 2: "anak2" -> "anak-anak".
@@ -719,24 +733,45 @@ List<TaskDraft> understand(String input, DateTime now, {String? Function(String 
   final today = dateOnly(now);
   final remindRe = RegExp(r'^(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind|alarm)\b', caseSensitive: false);
   final clauses = text
-      .split(RegExp(r'(?<=[.!?])\s+|\n+|,\s*(?=(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind|alarm)\b)', caseSensitive: false))
+      .split(
+        RegExp(
+          // Kalimat, baris, ", ingetin ...", "jadi ingetin ...", dan "terus (kemudian) besoknya ..." (ganti hari).
+          r'(?<=[.!?])\s+|\n+|(?:,\s*|\s+(?:jadi|terus|trus|dan|tolong|nanti|ya)\s+)(?=(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind|alarm)\b)'
+                  r'|[,\s]+(?:(?:terus|trus|lalu|kemudian|abis\s+itu|habis\s+itu|setelah\s+itu|dan)\s+)+(?=(?:[a-z]+\s+){0,2}?' +
+              _dayWordRe +
+              r')',
+          caseSensitive: false,
+        ),
+      )
       .map((c) => c.trim())
       .where((c) => c.isNotEmpty)
       .toList();
 
   final extra = <TaskDraft>[];
   var main = <String>[];
-  final mainReminders = <ReminderOffset>{};
+  // Pengingat tanpa sasaran ("jadi ingetin pas pagi harinya ya") menempel ke kalimat tepat sebelumnya.
+  var mainRem = <Set<ReminderOffset>>[];
+  var mainMin = <int?>[];
+  final looseRem = <ReminderOffset>{};
   for (final c in clauses) {
     if (clauses.length > 1 && remindRe.hasMatch(c)) {
       final p = parseQuick(c, now);
       final rest = p.title;
-      final forM = RegExp(r'\b(?:untuk|buat|biar|supaya|pas)\s+(.+)$', caseSensitive: false).firstMatch(rest);
+      final forM = RegExp(r'\b(?:untuk|buat|biar|supaya)\s+(.+)$', caseSensitive: false).firstMatch(rest);
       final target = _compress(
-        (forM?[1] ?? rest).replaceAll(RegExp(r'\b(?:aku|saya|gue|gw|ya|dong|pulang\s+kantor|pulang\s+kerja)\b', caseSensitive: false), ' '),
+        (forM?[1] ?? rest).replaceAll(
+          RegExp(r'\b(?:aku|saya|gue|gw|ya|dong|yah|pas|di|pada|waktu|harinya|hari|pulang\s+kantor|pulang\s+kerja)\b', caseSensitive: false),
+          ' ',
+        ),
       );
       if (target.split(' ').where((w) => w.length > 1).isEmpty) {
-        mainReminders.addAll(p.reminders);
+        final rem = p.reminders.isEmpty ? {ReminderOffset.atDue} : p.reminders;
+        if (main.isEmpty) {
+          looseRem.addAll(rem);
+        } else {
+          mainRem.last.addAll(rem);
+          mainMin[mainMin.length - 1] ??= p.minutes;
+        }
         continue;
       }
       extra.add(
@@ -751,36 +786,68 @@ List<TaskDraft> understand(String input, DateTime now, {String? Function(String 
       );
     } else {
       main.add(c);
+      mainRem.add({...looseRem});
+      mainMin.add(null);
+      looseRem.clear();
     }
   }
 
   // Cerita, bukan tugas ("Aku suka kebab."): disimpan di catatan, tidak jadi judul.
   final chatter = <String>[];
   if (main.length > 1) {
-    final talk = main.where(_isChatter).toList();
-    if (talk.length < main.length) {
-      chatter.addAll(talk);
-      main = main.where((c) => !_isChatter(c)).toList();
+    final keep = [for (final c in main) !_isChatter(c)];
+    if (keep.contains(true) && keep.contains(false)) {
+      chatter.addAll([
+        for (final (i, c) in main.indexed)
+          if (!keep[i]) c,
+      ]);
+      main = [
+        for (final (i, c) in main.indexed)
+          if (keep[i]) c,
+      ];
+      mainRem = [
+        for (final (i, r) in mainRem.indexed)
+          if (keep[i]) r,
+      ];
+      mainMin = [
+        for (final (i, m) in mainMin.indexed)
+          if (keep[i]) m,
+      ];
     }
   }
 
-  // Beberapa kalimat yang masing-masing aksi sendiri ("Beli kebab jam 5. Terus ambil laundry") jadi tugas masing-masing,
-  // kecuali kalimatnya membentuk satu daftar ("Masuk kerja. Antara lain cek A, cek B").
-  final groups = <String>[];
-  if (main.length > 1 && parseQuick(main.join(' '), now).steps.isEmpty && main.skip(1).every((c) => _verbOf(_stripLead(c)) != null)) {
-    groups.addAll(main.map(_stripLead));
-  } else if (main.isNotEmpty) {
-    groups.add(_stripLead(main.join(' ')));
-  }
+  // Beberapa kalimat yang masing-masing aksi sendiri ("Beli kebab jam 5. Terus ambil laundry") atau hari sendiri
+  // ("lusa belanja, terus besoknya bayar SPP") jadi tugas masing-masing, kecuali kalimatnya membentuk satu daftar
+  // ("Masuk kerja. Antara lain cek A, cek B").
+  final separate =
+      main.length > 1 &&
+      parseQuick(main.join(' '), now).steps.isEmpty &&
+      main.skip(1).every((c) => _verbOf(_stripLead(_relDay(c).$1)) != null || RegExp(_dayWordRe, caseSensitive: false).hasMatch(c));
+  final groups = <(String, Set<ReminderOffset>, int?)>[
+    if (separate)
+      for (final (i, c) in main.indexed) (c, mainRem[i], mainMin[i])
+    else if (main.isNotEmpty)
+      (main.join(' '), {for (final r in mainRem) ...r}, mainMin.whereType<int>().firstOrNull),
+  ];
 
   final drafts = <TaskDraft>[];
   DateTime? carryDate;
-  for (final (gi, g) in groups.indexed) {
-    final made = _draftsFor(g, now, listFor: listFor, extra: extra, reminders: gi == 0 ? mainReminders : const {});
+  for (final (g, rem, mins) in groups) {
+    // "besoknya (lagi)": sehari setelah tugas sebelumnya, bukan sehari setelah hari ini.
+    final (text, rel) = _relDay(g);
+    final made = _draftsFor(_stripLead(text), now, listFor: listFor, extra: extra, reminders: rem);
+    final relDate = rel == 0 ? null : (carryDate ?? today).add(Duration(days: rel));
     for (final d in made) {
-      drafts.add(d.dueDate == null && carryDate != null ? d.copyWith(dueDate: carryDate) : d);
+      var x = d;
+      if (relDate != null) {
+        x = x.copyWith(dueDate: relDate);
+      } else if (x.dueDate == null && carryDate != null) {
+        x = x.copyWith(dueDate: carryDate);
+      }
+      if (x.minutes == null && mins != null) x = x.copyWith(minutes: mins);
+      drafts.add(x);
     }
-    carryDate ??= made.map((d) => d.dueDate).whereType<DateTime>().firstOrNull;
+    carryDate = made.isEmpty ? carryDate : (drafts.last.dueDate ?? carryDate);
   }
   if (chatter.isNotEmpty && drafts.isNotEmpty) {
     final d = drafts.first;
@@ -840,12 +907,67 @@ TaskRef? _findRef(String phrase, List<TaskRef> refs) {
 String _stripLead(String c) {
   final out = c.trim().replaceFirst(
     RegExp(
-      r'^(?:(?:terus|trus|lalu|kemudian|sama|sekalian|juga|dan|abis\s+itu|habis\s+itu|setelah\s+itu|nanti(?!\s+(?:pagi|siang|sore|malam))|aku|saya|gue|gw|mau|akan|harus|perlu|ingin|kudu|bakal)[\s,]+)+',
+      r'^(?:(?:terus|trus|lalu|kemudian|sama|sekalian|juga|dan|abis\s+itu|habis\s+itu|setelah\s+itu|nanti(?!\s+(?:pagi|siang|sore|malam))|aku|saya|gue|gw|mau|akan|harus|perlu|ingin|kudu|bakal|untuk|buat)[\s,]+)+',
       caseSensitive: false,
     ),
     '',
   );
   return out.isEmpty ? c.trim() : out;
+}
+
+/// Kata hari yang menandai tugas di hari lain.
+const _dayWordRe =
+    r'\b(?:besoknya|keesokan|lusanya|hari\s+berikutnya|besok|lusa|minggu\s+depan|pekan\s+depan|tanggal|tgl|senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b';
+
+/// "besoknya (lagi)" / "keesokan harinya" / "lusanya": dibuang dari kalimat, dikembalikan sebagai jarak hari.
+(String, int) _relDay(String c) {
+  final m = RegExp(r'\b(besoknya|keesokan(?:\s+hari(?:nya)?)?|hari\s+berikutnya|lusanya)(?:\s+lagi)?\b', caseSensitive: false).firstMatch(c);
+  if (m == null) return (c, 0);
+  final rest = '${c.substring(0, m.start)} ${c.substring(m.end)}'.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return (rest, m[1]!.toLowerCase() == 'lusanya' ? 2 : 1);
+}
+
+/// "beli makanan beli buku beli seragam" -> "beli makanan, beli buku, beli seragam" (kata kerja yang diulang memisah barang).
+String _commaRepeatedVerbs(String c) {
+  for (final v in RegExp(r'[a-z]+', caseSensitive: false).allMatches(c).map((m) => m[0]!.toLowerCase()).toSet()) {
+    if (!_verbs.contains(v) || v == 'ke') continue;
+    final re = RegExp('(?<![,;]\\s?)\\s+(?=$v\\b)', caseSensitive: false);
+    if (RegExp('\\b$v\\b', caseSensitive: false).allMatches(c).length >= 2) c = c.replaceAll(re, ', ');
+  }
+  return c;
+}
+
+/// Kalimat panjang dengan tujuan dan tambahan: "keluar anterin ayah ibu ke mall untuk temenin belanja tapi aku juga
+/// ada agenda lain di mall yang sama untuk beli makanan beli buku" -> judul "Anterin ayah ibu ke mall" dan detail
+/// "Temenin belanja", "Beli makanan", "Beli buku". Bagian tanpa aksi (cerita) dibuang.
+(String, List<String>, int?)? _purposeDetails(String text) {
+  final verb = '(?:${_verbs.where((v) => v != 'ke').map(RegExp.escape).join('|')})';
+  final parts = text
+      .split(RegExp(r'\s+(?:tapi|tetapi|namun|plus|sekalian)\s+|\s+(?:katanya\s+)?(?:untuk|buat|biar|supaya)\s+(?=' + verb + r'\b)', caseSensitive: false))
+      .map((x) => x.trim())
+      .where((x) => x.isNotEmpty)
+      .toList();
+  if (parts.length < 2) return null;
+  String tidy(String x) => _clean(
+    _stripLead(x)
+        .replaceAll(RegExp(r'\b(?:aku|saya)\s+juga\b|\bagak\b|\bkatanya\b|\bada\s+agenda(?:\s+lain)?\b', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'\b(?:di\s+)?(?:\w+\s+)?(?:yang|yg)\s+sama\b', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'\s+'), ' '),
+  );
+  var title = tidy(parts.first).replaceFirst(RegExp(r'^(?:keluar|pergi|jalan)\s+(?=' + verb + r'\b)', caseSensitive: false), '');
+  final details = <String>[];
+  for (final x in parts.skip(1)) {
+    final t = _stripLead(tidy(x));
+    if (_verbOf(t) == null) continue; // cerita / konteks, bukan aksi
+    for (final item in _commaRepeatedVerbs(t).split(_itemSep)) {
+      final c = _compress(item);
+      if (c.isNotEmpty) details.add(_cap(c));
+    }
+  }
+  if (details.isEmpty || title.isEmpty) return null;
+  // "agenda lain malam": bagian hari yang berdiri sendiri (bukan "makan malam") jadi jamnya.
+  final pod = RegExp(r'(?<!makan\s|sarapan\s)\b(pagi|siang|sore|malam)\b', caseSensitive: false).firstMatch(text);
+  return (_cap(title), details, pod == null ? null : _partOfDay[pod[1]!.toLowerCase()]);
 }
 
 /// Kalimat cerita tanpa aksi dan tanpa jadwal: "Aku suka kebab.", "Soalnya lagi pengen."
@@ -868,12 +990,18 @@ List<TaskDraft> _draftsFor(
   final p = parseQuick(mainText, now);
   final mainReminders = reminders;
   {
-    var title = p.title;
+    var title = _cap(_stripLead(p.title));
     var steps = [for (final s in p.steps) _cap(_compress(s))];
     var summarized = false;
+    int? podMinutes;
+    var purposed = false;
     if (steps.isEmpty) {
-      final lead = _leadList(title);
-      if (lead != null) {
+      if (_purposeDetails(title) case (final t, final d, final pod)) {
+        title = t;
+        steps = d;
+        podMinutes = pod;
+        purposed = true;
+      } else if (_leadList(_commaRepeatedVerbs(title)) case final lead?) {
         steps = lead;
         summarized = true;
       }
@@ -896,7 +1024,8 @@ List<TaskDraft> _draftsFor(
     // Kelompokkan menurut list; langkah tanpa petunjuk ikut kelompok terbesar.
     final explicit = p.listName;
     final groups = <String?, List<String>>{};
-    if (explicit == null && listFor != null && steps.length >= 2) {
+    // Detail dari satu kepergian ("ke mall untuk ... beli buku") tetap satu tugas.
+    if (explicit == null && listFor != null && steps.length >= 2 && !purposed) {
       for (final s in steps) {
         (groups[listFor(s)] ??= []).add(s);
       }
@@ -906,7 +1035,7 @@ List<TaskDraft> _draftsFor(
       title: t,
       steps: st,
       dueDate: p.dueDate,
-      minutes: p.minutes,
+      minutes: p.minutes ?? podMinutes,
       reminders: {...p.reminders, ...mainReminders},
       priority: p.priority,
       repeat: p.repeat,
