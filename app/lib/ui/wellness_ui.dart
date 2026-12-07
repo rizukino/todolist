@@ -2,11 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/store.dart';
+import '../domain/care.dart';
+import '../domain/recurrence.dart';
 import '../domain/task.dart';
 import '../domain/wellness.dart';
 import '../theme/beres_theme.dart';
+import '../platform/notify.dart';
 import '../platform/steps.dart';
 import 'breathe.dart';
+import 'widgets.dart';
 
 Color _textStrong(BeresTokens k) => k.isDark ? k.primary : k.strong;
 
@@ -708,6 +712,81 @@ class PatternsCard extends StatelessWidget {
                   ],
                 ),
               ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pengingat badan di Saya: makan, minum air, tidur. Muncul sebagai notifikasi HP, juga saat Beres tertutup.
+class CareRemindersCard extends StatelessWidget {
+  const CareRemindersCard({super.key, required this.store});
+  final BeresStore store;
+
+  Future<void> _set(BuildContext context, CareSettings next) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final turningOn = next.any && !store.care.any;
+    if (turningOn && notifySupported && !await notifyGranted()) {
+      store.markNotifyAsked();
+      if (!await requestNotify()) {
+        messenger.showSnackBar(const SnackBar(persist: false, content: Text('Notifikasi belum diizinkan. Nyalakan di Setelan HP, Aplikasi, Beres.')));
+        return;
+      }
+    }
+    store.setCare(next);
+  }
+
+  Future<void> _pickSleep(BuildContext context) async {
+    final c = store.care;
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: c.sleepAt ~/ 60, minute: c.sleepAt % 60),
+      helpText: 'Jam pengingat tidur',
+    );
+    if (t != null && context.mounted) await _set(context, c.copyWith(sleepAt: t.hour * 60 + t.minute, sleep: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final c = store.care;
+    Widget row(IconData icon, String title, String when, bool on, ValueChanged<bool> set, {VoidCallback? onTap}) => MergeSemantics(
+      child: ListTile(
+        leading: Icon(icon, color: on ? k.primary : k.muted),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(when, style: TextStyle(color: k.muted, fontSize: 13)),
+        trailing: Switch(value: on, onChanged: set),
+        onTap: onTap ?? () => set(!on),
+      ),
+    );
+    return BeresCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row(Icons.restaurant_rounded, 'Makan', mealTimes.map((m) => formatJam(m.$1)).join(', '), c.meals, (v) => _set(context, c.copyWith(meals: v))),
+          Divider(height: 1, color: k.line),
+          row(
+            Icons.water_drop_rounded,
+            'Minum air',
+            'Tiap 2 jam, ${formatJam(waterTimes.first)} sampai ${formatJam(waterTimes.last)}',
+            c.water,
+            (v) => _set(context, c.copyWith(water: v)),
+          ),
+          Divider(height: 1, color: k.line),
+          row(
+            Icons.bedtime_rounded,
+            'Tidur',
+            '${formatJam(c.sleepAt)}, ketuk untuk ganti jam',
+            c.sleep,
+            (v) => _set(context, c.copyWith(sleep: v)),
+            onTap: () => _pickSleep(context),
+          ),
+          if (!notifySupported)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Text('Notifikasinya muncul di aplikasi Android.', style: TextStyle(color: k.muted, fontSize: 12.5)),
+            ),
         ],
       ),
     );

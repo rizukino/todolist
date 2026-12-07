@@ -737,9 +737,8 @@ List<TaskDraft> understand(String input, DateTime now, {String? Function(String 
         RegExp(
           // Kalimat, baris, ", ingetin ...", "jadi ingetin ...", dan "terus (kemudian) besoknya ..." (ganti hari).
           r'(?<=[.!?])\s+|\n+|(?:,\s*|\s+(?:jadi|terus|trus|dan|tolong|nanti|ya)\s+)(?=(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind|alarm)\b)'
-                  r'|[,\s]+(?:(?:terus|trus|lalu|kemudian|abis\s+itu|habis\s+itu|setelah\s+itu|dan)\s+)+(?=(?:[a-z]+\s+){0,2}?' +
-              _dayWordRe +
-              r')',
+          r'|[,\s]+(?:(?:terus|trus|lalu|kemudian|abis\s+itu|habis\s+itu|setelah\s+itu|dan)\s+)+(?=(?:[a-z]+\s+){0,2}?'
+          '$_dayWordRe)',
           caseSensitive: false,
         ),
       )

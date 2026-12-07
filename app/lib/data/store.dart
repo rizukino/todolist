@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'dart:convert';
 
+import '../domain/care.dart';
 import '../domain/habit.dart';
 import '../domain/quick_parse.dart';
 import '../domain/recurrence.dart';
@@ -48,6 +49,10 @@ class BeresStore extends ChangeNotifier {
   bool stepsAvailable = false;
   bool stepsOn = false;
   StepLog? _stepLog;
+
+  /// Pengingat badan (makan, minum air, tidur) dan apakah izin notifikasi sudah pernah diminta.
+  CareSettings care = const CareSettings();
+  bool notifyAsked = false;
 
   /// Task berulang yang dicentang -> id kejadian berikutnya yang dibuat, supaya bisa dibatalkan.
   final Map<String, String> _spawned = {};
@@ -192,6 +197,34 @@ class BeresStore extends ChangeNotifier {
     lists = lists.where((x) => x.id != l.id).toList();
     _sync(repo.deleteList(l.id));
     notifyListeners();
+  }
+
+  /// Nama list untuk teks notifikasi; Inbox tidak disebut.
+  String? listNameOf(Task t) {
+    final l = listOf(t);
+    return l.id == inbox.id ? null : l.name;
+  }
+
+  void setCare(CareSettings c) {
+    care = c;
+    _saveCare();
+    notifyListeners();
+  }
+
+  void markNotifyAsked() {
+    notifyAsked = true;
+    _saveCare();
+  }
+
+  void _saveCare() => persist?.call('care_v1', jsonEncode({...care.toJson(), 'asked': notifyAsked}));
+
+  void loadCare(String? raw) {
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      care = CareSettings.fromJson(m);
+      notifyAsked = m['asked'] == true;
+    } catch (_) {}
   }
 
   TaskList listOf(Task t) => lists.firstWhere((l) => l.id == t.listId, orElse: () => lists.first);

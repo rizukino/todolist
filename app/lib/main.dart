@@ -7,6 +7,7 @@ import 'audio/ambient.dart';
 import 'data/repository.dart';
 import 'data/store.dart';
 import 'platform/home_widget.dart';
+import 'platform/notify.dart';
 import 'platform/steps.dart';
 import 'theme/beres_theme.dart';
 import 'ui/celebration.dart';
@@ -54,6 +55,7 @@ Future<void> main() async {
     ..onboarded = await read('onboarded') == 'true'
     ..userName = await read('name') ?? ''
     ..loadFocusAudio(await read('focus_audio'))
+    ..loadCare(await read('care_v1'))
     ..loadExtras(
       habitsJson: await read('habits_v1'),
       focusJson: await read('focus_v1'),
@@ -66,6 +68,7 @@ Future<void> main() async {
   await store.load();
   HomeWidgetSync(store); // widget layar utama Android; di platform lain tidak melakukan apa-apa
   StepSync(store); // langkah kaki dari sensor Android, hanya kalau user menyalakannya
+  NotifySync(store); // notifikasi pengingat tugas dan pengingat badan (Android)
 }
 
 class BeresApp extends StatelessWidget {

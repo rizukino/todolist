@@ -21,17 +21,51 @@ import io.flutter.plugin.common.MethodChannel
 class StepCounter(private val activity: Activity, messenger: BinaryMessenger) {
     private val sensors = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private var pendingPermission: MethodChannel.Result? = null
+    private val channel = MethodChannel(messenger, "beres/steps")
+
+    /**
+     * Pendengar yang tetap terpasang selama Beres terbuka. Banyak HP hanya menghitung langkah selama ada aplikasi
+     * yang mendengarkan sensornya, jadi membaca sekali lalu melepasnya membuat hitungan tidak pernah naik.
+     */
+    private var live: SensorEventListener? = null
 
     init {
-        MethodChannel(messenger, "beres/steps").setMethodCallHandler { call, result ->
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "available" -> result.success(sensor() != null)
                 "granted" -> result.success(granted())
                 "request" -> request(result)
                 "read" -> read(result)
+                "start" -> result.success(start())
+                "stop" -> {
+                    stop()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** Pasang pendengar tetap; setiap pembacaan baru dikirim ke Dart lewat "steps". */
+    private fun start(): Boolean {
+        val s = sensor() ?: return false
+        if (!granted()) return false
+        if (live != null) return true
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                channel.invokeMethod("steps", e.values[0].toDouble())
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        live = l
+        // Batching maksimal 10 detik supaya hemat baterai; nilai awal datang segera setelah terpasang.
+        sensors.registerListener(l, s, SensorManager.SENSOR_DELAY_NORMAL, 10_000_000)
+        return true
+    }
+
+    fun stop() {
+        live?.let { sensors.unregisterListener(it) }
+        live = null
     }
 
     private fun sensor(): Sensor? = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
