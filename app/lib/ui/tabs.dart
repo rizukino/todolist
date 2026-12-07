@@ -932,6 +932,8 @@ Future<void> _habitDetail(BuildContext context, BeresStore store, Habit h) async
                   ..hideCurrentSnackBar()
                   ..showSnackBar(
                     SnackBar(
+                      persist: false,
+
                       content: Text('${h.name} dihapus'),
                       action: SnackBarAction(label: 'Batalkan', onPressed: () => store.restoreHabit(h, at)),
                     ),

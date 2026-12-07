@@ -2,6 +2,7 @@ import 'package:beres/data/repository.dart';
 import 'package:beres/data/store.dart';
 import 'package:beres/domain/quick_parse.dart';
 import 'package:beres/domain/streak.dart';
+import 'package:beres/domain/task.dart';
 import 'package:beres/platform/home_widget.dart';
 import 'package:beres/theme/beres_theme.dart';
 import 'package:beres/ui/celebration.dart';
@@ -322,6 +323,62 @@ void hapusTests() {
     await tester.tap(find.text('Urungkan'));
     await tester.pumpAndSettle();
     expect(s.byId(t.id)!.subtasks, isEmpty);
+    tester.view.reset();
+  });
+
+  testWidgets('hapus dari detail: layar tertutup, pesan hilang sendiri; Batalkan tetap bisa selagi tampil', (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2;
+    final s = await _store();
+    final t = s.addQuick('Tugas yang dihapus');
+    final u = s.addQuick('Tugas yang dikembalikan');
+    await tester.pumpWidget(
+      _wrap(
+        Builder(
+          builder: (c) => Scaffold(
+            body: Column(
+              children: [
+                for (final x in [t, u])
+                  TextButton(
+                    onPressed: () => Navigator.of(c).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TaskDetailScreen(store: s, taskId: x.id),
+                      ),
+                    ),
+                    child: Text('buka ${x.title}'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    Future<void> deleteFromDetail(Task x) async {
+      await tester.tap(find.text('buka ${x.title}'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Hapus tugas'),
+        200,
+        scrollable: find.descendant(of: find.byType(TaskDetailScreen), matching: find.byType(Scrollable)).first,
+      );
+      await tester.tap(find.text('Hapus tugas'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetailScreen), findsNothing);
+      expect(find.text('"${x.title}" dihapus'), findsOneWidget);
+    }
+
+    await deleteFromDetail(t);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('"${t.title}" dihapus'), findsNothing); // tidak menetap
+    expect(s.byId(t.id), isNull);
+
+    await deleteFromDetail(u);
+    await tester.tap(find.text('Batalkan'));
+    await tester.pumpAndSettle();
+    expect(s.byId(u.id), isNotNull);
+    expect(find.text('"${u.title}" dihapus'), findsNothing);
     tester.view.reset();
   });
 }

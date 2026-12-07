@@ -49,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
       CelebrationLayer.of(context).burst(Offset(size.width / 2, size.height / 3), big: true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
+
           content: Text('Sesi fokus $min menit selesai. Istirahat sebentar, ya.'),
           duration: const Duration(seconds: 8),
           action: SnackBarAction(label: 'Jeda napas 2 menit', onPressed: () => openBreathing(context)),

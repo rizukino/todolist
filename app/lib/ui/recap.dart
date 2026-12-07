@@ -160,6 +160,8 @@ class _RecapScreenState extends State<RecapScreen> with SingleTickerProviderStat
       final r = await saveImage(png.buffer.asUint8List(), 'beres-recap-${d.year}-${d.month}-${d.day}');
       messenger.showSnackBar(
         SnackBar(
+          persist: false,
+
           content: Text(r.message),
           action: r.share == null ? null : SnackBarAction(label: 'Bagikan', onPressed: () => r.share!()),
         ),

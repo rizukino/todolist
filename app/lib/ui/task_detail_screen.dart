@@ -130,6 +130,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
+
           content: Text('Dirapikan: ${t.subtasks.length} langkah'),
           action: SnackBarAction(
             label: 'Urungkan',
@@ -153,6 +155,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
+
           content: Text('"${n.title}" jadi ${BeresTokens.of(context).voice == BeresThemeId.tangguh ? 'misi' : 'tugas'} sendiri'),
           action: SnackBarAction(
             label: 'Urungkan',
@@ -227,13 +231,17 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final removed = store.delete(widget.taskId);
     Navigator.pop(context);
     if (removed == null) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('"${removed.title}" dihapus'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(label: 'Batalkan', onPressed: () => store.restore(removed)),
-      ),
-    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+
+          content: Text('"${removed.title}" dihapus'),
+          duration: const Duration(seconds: 5),
+          action: SnackBarAction(label: 'Batalkan', onPressed: () => store.restore(removed)),
+        ),
+      );
   }
 
   @override

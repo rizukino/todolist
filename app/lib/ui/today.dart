@@ -923,6 +923,8 @@ class _TimelineRow extends StatelessWidget {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
+              persist: false,
+
               content: Text('"${removed.title}" dihapus'),
               duration: const Duration(seconds: 5),
               action: SnackBarAction(label: 'Urungkan', onPressed: () => store.restore(removed)),
