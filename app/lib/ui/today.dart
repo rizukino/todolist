@@ -66,6 +66,8 @@ class TodayView extends StatelessWidget {
         sheetRadius: max(20.0, k.radius + 6),
         children: [
           ScenePlanCard(store: store, day: d, tasks: tasks, onFocus: onFocus, focusLabel: focusLabel),
+          // Sore hari atau setelah ada yang beres: mood naik ke atas supaya tidak terlewat.
+          if (store.moodDue) ...[const SizedBox(height: 12), MoodLine(store: store, day: d)],
           _Appear(
             child: store.heavyDayOffer.isNotEmpty
                 ? Padding(
@@ -77,8 +79,7 @@ class TodayView extends StatelessWidget {
           ),
           // Kosong: tidak ada ajakan di sini; tombol + di bawah sudah jadi tempat menulis.
           if (tasks.isNotEmpty) ...[const SizedBox(height: 22), TaskTimeline(store: store, tasks: tasks)],
-          const SizedBox(height: 22),
-          MoodCard(store: store, day: d),
+          if (!store.moodDue) ...[const SizedBox(height: 22), MoodLine(store: store, day: d)],
           _Appear(
             child: switch (store.nudgeNow()) {
               final n? => Padding(
@@ -1191,102 +1192,84 @@ class _TimelineRow extends StatelessWidget {
 // Mood & kutipan
 // ======================================================================
 
-/// Lima wajah di kartu berwarna tegas; pilihan ditandai lingkaran terang yang meluncur.
-class MoodCard extends StatelessWidget {
-  const MoodCard({super.key, required this.store, required this.day});
+/// Mood di Hari ini: kartu ringan dengan lima wajah; setelah dipilih menyusut jadi satu baris dengan tombol Ubah.
+class MoodLine extends StatefulWidget {
+  const MoodLine({super.key, required this.store, required this.day});
   final BeresStore store;
   final DateTime day;
+
+  @override
+  State<MoodLine> createState() => _MoodLineState();
+}
+
+class _MoodLineState extends State<MoodLine> {
+  bool _editing = false;
 
   @override
   Widget build(BuildContext context) {
     final k = BeresTokens.of(context);
     final copy = BeresCopy.of(k.voice);
-    final mood = store.moodOn(day);
-    final isToday = day == store.today;
-    final soft = k.onStrong.withValues(alpha: .8);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.radius)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            isToday ? copy.moodPrompt : 'Mood ${hariNama[day.weekday - 1]}, ${day.day} ${bulanNama[day.month - 1]}',
-            style: k.display.copyWith(fontSize: k.id == BeresThemeId.tangguh ? 26 : 21, height: 1.1, color: k.onStrong),
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, box) {
-              final slot = box.maxWidth / 5;
-              const d = 48.0;
-              return SizedBox(
-                height: d,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AnimatedPositioned(
-                      duration: context.motion(Motion.slide),
-                      curve: Motion.spring,
-                      left: slot * ((mood ?? 3) - 1) + (slot - d) / 2,
-                      top: 0,
-                      width: d,
-                      height: d,
-                      child: AnimatedOpacity(
-                        opacity: mood == null ? 0 : 1,
-                        duration: context.motion(Motion.fast),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: k.onStrong,
-                            shape: k.pill ? BoxShape.circle : BoxShape.rectangle,
-                            borderRadius: k.pill ? null : BorderRadius.circular(k.radius),
+    final mood = widget.store.moodOn(widget.day);
+    final open = mood == null || _editing;
+    return BeresCard(
+      padding: EdgeInsets.fromLTRB(16, open ? 12 : 4, open ? 16 : 6, open ? 10 : 4),
+      // AnimatedSwitcher, bukan AnimatedSize: durasi nol (kurangi gerakan) membuat AnimatedSize gagal di dalam sliver.
+      child: AnimatedSwitcher(
+        duration: context.motion(Motion.fast),
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+        child: open
+            ? Column(
+                key: const ValueKey('pilih'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(copy.moodPrompt, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  const SizedBox(height: 8),
+                  _MoodPick(store: widget.store, day: widget.day, onPicked: () => setState(() => _editing = false)),
+                ],
+              )
+            : Row(
+                key: const ValueKey('ringkas'),
+                children: [
+                  Icon(moodIcons[mood - 1], color: k.primary, size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Mood hari ini  ',
+                            style: TextStyle(color: k.muted),
                           ),
-                        ),
+                          TextSpan(
+                            text: copy.moods[mood - 1],
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
                       ),
                     ),
-                    Row(
-                      children: [
-                        for (var i = 1; i <= 5; i++)
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              selected: mood == i,
-                              label: copy.moods[i - 1],
-                              excludeSemantics: true,
-                              child: InkResponse(
-                                radius: 28,
-                                onTap: () => store.setMood(day, i),
-                                child: Center(
-                                  child: TweenAnimationBuilder<Color?>(
-                                    tween: ColorTween(end: mood == i ? k.strong : soft),
-                                    duration: context.motion(Motion.fast),
-                                    builder: (_, c, _) => Icon(moodIcons[i - 1], size: 30, color: c),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: AnimatedSwitcher(
-              duration: context.motion(Motion.fast),
-              child: Text(
-                mood == null ? 'Ketuk wajah yang paling pas' : copy.moods[mood - 1],
-                key: ValueKey(mood),
-                style: TextStyle(color: k.onStrong, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  TextButton(onPressed: () => setState(() => _editing = true), child: const Text('Ubah')),
+                ],
               ),
-            ),
-          ),
-        ],
       ),
     );
   }
+}
+
+class _MoodPick extends StatelessWidget {
+  const _MoodPick({required this.store, required this.day, required this.onPicked});
+  final BeresStore store;
+  final DateTime day;
+  final VoidCallback onPicked;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    // Setelah memilih, beri jeda sebentar supaya pilihannya terlihat sebelum menyusut.
+    onPointerUp: (_) => Future.delayed(const Duration(milliseconds: 450), () {
+      if (context.mounted && store.moodOn(day) != null) onPicked();
+    }),
+    child: MoodRow(store: store, day: day),
+  );
 }
 
 /// Pemilih mood ringkas (lima wajah dalam satu baris) untuk Kalender.

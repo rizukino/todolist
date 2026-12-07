@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:beres/data/repository.dart';
 import 'package:beres/data/store.dart';
 import 'package:beres/domain/recurrence.dart';
@@ -143,10 +145,47 @@ void main() {
 
   test('hapus kebiasaan bisa dibatalkan di posisi semula', () {
     store.loadExtras();
+    expect(store.habits, isEmpty, reason: 'tanpa kebiasaan contoh');
+    for (final n in ['Baca 10 halaman', 'Olahraga 30 menit', 'Ngaji 1 halaman']) {
+      store.addHabit(n, 0);
+    }
     final h = store.habits[1];
     final at = store.removeHabit(h.id);
     store.restoreHabit(h, at);
     expect(store.habits[1].id, h.id);
+  });
+
+  test('kebiasaan contoh lama dibuang sekali; kebiasaan Badan tercentang sendiri dan ditawarkan', () {
+    final now = DateTime(2026, 12, 7, 10);
+    final saved = <String, String>{};
+    String day(int back) => now.subtract(Duration(days: back)).toIso8601String().substring(0, 10);
+    final samples = [
+      for (final n in ['Minum 8 gelas air', 'Olahraga 30 menit', 'Baca 10 halaman', 'Tidur sebelum jam 11'])
+        {
+          'id': n,
+          'name': n,
+          'icon': 0,
+          'done': [day(1), day(2)],
+        },
+    ];
+    final s = BeresStore(InMemoryRepository(), clock: () => now, persist: (k, v) => saved[k] = v)
+      ..loadExtras(habitsClean: false, habitsJson: jsonEncode(samples));
+    expect(s.habits, isEmpty);
+    expect(saved['habits_clean'], 'true');
+    // Sudah dibersihkan: kebiasaan yang sama yang dibuat sendiri tetap ada.
+    final again = BeresStore(InMemoryRepository(), clock: () => now)..loadExtras(habitsJson: jsonEncode(samples));
+    expect(again.habits, hasLength(4));
+
+    for (var i = 0; i < 5; i++) {
+      s.updateBody(now.subtract(Duration(days: i)), (b) => b.water = 8);
+    }
+    expect(s.habitOffers.map((o) => o.auto), ['water8']);
+    s.addHabit('Minum 8 gelas air', 0);
+    final h = s.habits.single;
+    expect(h.auto, 'water8');
+    expect(h.streak(s.today), 5);
+    expect(s.toggleHabit(h.id), isFalse, reason: 'tercentang dari Badan, tidak dibatalkan dari sini');
+    expect(s.habitOffers, isEmpty);
   });
 
   test('gaya bahasa dipilih terpisah dari tema; tema hanya tampilan', () {

@@ -57,6 +57,7 @@ Future<void> main() async {
     ..loadFocusAudio(await read('focus_audio'))
     ..loadCare(await read('care_v1'))
     ..loadExtras(
+      habitsClean: await read('habits_clean') == 'true',
       habitsJson: await read('habits_v1'),
       focusJson: await read('focus_v1'),
       moodsJson: await read('moods_v1'),

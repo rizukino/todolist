@@ -752,7 +752,7 @@ const _habitPresets = [
   ('Baca 10 halaman', 2),
   ('Ngaji 1 halaman', 4),
   ('Jalan 5.000 langkah', 5),
-  ('Tidur sebelum jam 11', 3),
+  ('Tidur 7 jam', 3),
 ];
 const _hariSingkat = ['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg'];
 
@@ -774,11 +774,36 @@ class HabitsView extends StatelessWidget {
           style: TextStyle(color: k.muted),
         ),
         const SizedBox(height: 16),
+        for (final o in store.habitOffers)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _HabitOffer(store: store, offer: o),
+          ),
         for (final h in store.habits)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: _HabitCard(store: store, habit: h),
           ),
+        if (store.habits.isEmpty) ...[
+          Text(
+            'Pilih satu untuk mulai. Yang bertanda Badan tercentang sendiri dari catatan air, langkah, atau tidur.',
+            style: TextStyle(color: k.muted, fontSize: 13, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (name, ic) in _habitPresets)
+                ActionChip(
+                  avatar: Icon(habitIcons[ic], size: 16, color: k.primary),
+                  label: Text(habitAutoFor(name) == null ? name : '$name · Badan'),
+                  onPressed: () => store.addHabit(name, ic),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         const SizedBox(height: 4),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
@@ -789,9 +814,54 @@ class HabitsView extends StatelessWidget {
           ),
           onPressed: () => _addHabit(context, store),
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Tambah kebiasaan', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: Text(store.habits.isEmpty ? 'Tulis sendiri' : 'Tambah kebiasaan', style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       ],
+    );
+  }
+}
+
+/// "Kamu minum 8 gelas di 5 dari 7 hari terakhir. Jadikan kebiasaan?" — dari catatan Badan, bukan tebakan.
+class _HabitOffer extends StatelessWidget {
+  const _HabitOffer({required this.store, required this.offer});
+  final BeresStore store;
+  final ({String auto, String name, int icon, int days}) offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = BeresTokens.of(context);
+    final why = habitAutos[offer.auto]!.why;
+    return BeresCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(habitIcons[offer.icon], size: 18, color: k.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(offer.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kamu sudah $why di ${offer.days} dari 7 hari terakhir. Jadikan kebiasaan? Nanti tercentang sendiri.',
+            style: TextStyle(color: k.muted, fontSize: 13, height: 1.35),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(onPressed: () => store.dismiss('habit_${offer.auto}'), child: const Text('Nanti')),
+              TextButton(
+                onPressed: () => store.addHabit(offer.name, offer.icon, auto: offer.auto),
+                child: const Text('Jadikan kebiasaan'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -818,14 +888,20 @@ class _HabitCard extends StatelessWidget {
                   label: h.name,
                   onChanged: (pos) {
                     final was = h.doneOn(today);
-                    store.toggleHabit(h.id);
+                    if (!store.toggleHabit(h.id)) return _autoNote(context, h);
                     if (!was) CelebrationLayer.of(context).burst(pos, small: true);
                   },
                 ),
                 Icon(habitIcons[h.icon % habitIcons.length], size: 18, color: k.primary),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(h.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(h.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                      if (h.auto != null) Text('Tercentang sendiri dari Badan', style: TextStyle(color: k.muted, fontSize: 11.5)),
+                    ],
+                  ),
                 ),
                 if (streak > 0) ...[
                   Icon(Icons.local_fire_department_rounded, size: 18, color: k.accent),
@@ -843,7 +919,9 @@ class _HabitCard extends StatelessWidget {
                   for (final d in store.last7)
                     Expanded(
                       child: GestureDetector(
-                        onTap: () => store.toggleHabit(h.id, d),
+                        onTap: () {
+                          if (!store.toggleHabit(h.id, d)) _autoNote(context, h);
+                        },
                         child: Column(
                           children: [
                             Text(
@@ -870,6 +948,10 @@ class _HabitCard extends StatelessWidget {
       ),
     );
   }
+}
+
+void _autoNote(BuildContext context, Habit h) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(persist: false, content: Text('Tercentang dari catatan Badan (${habitAutos[h.auto]?.why ?? h.name}).')));
 }
 
 Future<void> _habitDetail(BuildContext context, BeresStore store, Habit h) async {

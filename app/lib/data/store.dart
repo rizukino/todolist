@@ -61,6 +61,7 @@ class BeresStore extends ChangeNotifier {
   final Map<String, String> _spawned = {};
 
   DateTime get today => dateOnly(_clock());
+  DateTime get now => _clock();
 
   /// "Selamat Pagi, Salsa Nabila" (tanpa nama kalau belum diisi).
   String get greeting {
@@ -523,6 +524,9 @@ class BeresStore extends ChangeNotifier {
 
   bool hasOpenTasksOn(DateTime day) => _tasks.any((t) => !t.done && t.dueDate != null && dateOnly(t.dueDate!) == dateOnly(day));
 
+  /// Mood diisi sekali sehari, paling pas saat hari sudah berjalan: mulai 17.00 atau setelah ada tugas yang beres.
+  bool get moodDue => moodOn(today) == null && (now.hour >= 17 || doneOn(today) > 0);
+
   int doneOn(DateTime day) => _tasks.where((t) => t.completedAt != null && dateOnly(t.completedAt!) == dateOnly(day)).length;
 
   int focusMinutesOn(DateTime day) => focus.where((f) => dateOnly(f.end) == dateOnly(day)).fold(0, (a, f) => a + f.minutes);
@@ -566,7 +570,15 @@ class BeresStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void loadExtras({String? habitsJson, String? focusJson, String? moodsJson, String? bodyJson, String? dismissJson, String? stepsJson}) {
+  void loadExtras({
+    bool habitsClean = true,
+    String? habitsJson,
+    String? focusJson,
+    String? moodsJson,
+    String? bodyJson,
+    String? dismissJson,
+    String? stepsJson,
+  }) {
     habits.clear();
     _loadMoods(moodsJson);
     _loadBody(bodyJson);
@@ -590,11 +602,15 @@ class BeresStore extends ChangeNotifier {
     }
 
     final saved = decode(habitsJson, Habit.fromJson, 'habits_v1');
-    if (saved == null) {
-      if (habitsJson == null) habits.addAll(_sampleHabits());
+    if (saved != null) {
+      // Versi awal mengisi empat kebiasaan contoh dengan riwayat buatan. Dibuang sekali; kebiasaan dipilih sendiri.
+      const samples = {'Minum 8 gelas air', 'Olahraga 30 menit', 'Baca 10 halaman', 'Tidur sebelum jam 11'};
+      final isSample = saved.length == 4 && saved.every((h) => samples.contains(h.name));
+      if (!(isSample && !habitsClean)) habits.addAll(saved);
+    }
+    if (!habitsClean) {
+      persist?.call('habits_clean', 'true');
       _saveHabits();
-    } else {
-      habits.addAll(saved);
     }
     final savedFocus = decode(focusJson, FocusSession.fromJson, 'focus_v1');
     focus
@@ -603,6 +619,7 @@ class BeresStore extends ChangeNotifier {
     if (savedFocus == null && focusJson != null) {
       persist?.call('focus_v1', '[]');
     }
+    _refreshAutoHabits();
   }
 
   // ---------- Mood ----------
@@ -810,28 +827,53 @@ class BeresStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Habit> _sampleHabits() {
-    final d = today;
-    Set<DateTime> days(List<int> back) => {for (final b in back) d.subtract(Duration(days: b))};
-    return [
-      Habit(id: newId(), name: 'Minum 8 gelas air', icon: 0, done: days([1, 2, 3, 4, 5, 6, 8, 9])),
-      Habit(id: newId(), name: 'Olahraga 30 menit', icon: 1, done: days([1, 3, 5, 8])),
-      Habit(id: newId(), name: 'Baca 10 halaman', icon: 2, done: days([0, 1, 2])),
-      Habit(id: newId(), name: 'Tidur sebelum jam 11', icon: 3, done: days([2, 3])),
-    ];
-  }
-
   void _saveHabits() => persist?.call('habits_v1', jsonEncode([for (final h in habits) h.toJson()]));
 
-  void toggleHabit(String id, [DateTime? day]) {
+  /// Centang/batal centang. False kalau harinya tercentang dari catatan Badan (tidak bisa dibatalkan di sini).
+  bool toggleHabit(String id, [DateTime? day]) {
     final h = habits.firstWhere((h) => h.id == id), d = dateOnly(day ?? today);
+    if (h.autoOn(d) && !h.done.contains(d)) return false;
     h.done.contains(d) ? h.done.remove(d) : h.done.add(d);
     _saveHabits();
     notifyListeners();
+    return true;
   }
 
-  void addHabit(String name, int icon) {
-    habits.add(Habit(id: newId(), name: name.trim(), icon: icon));
+  /// Ukuran Badan untuk kebiasaan otomatis terpenuhi di [b].
+  static bool _autoMet(String auto, BodyDay b) => switch (auto) {
+    'water8' => b.water >= 8,
+    'steps5k' => (b.steps ?? 0) >= 5000,
+    'sleep7' => (b.sleep ?? 0) >= 7,
+    _ => false,
+  };
+
+  void _refreshAutoHabits() {
+    for (final h in habits) {
+      final a = h.auto;
+      h.autoDone = a == null
+          ? {}
+          : {
+              for (final e in body.entries)
+                if (_autoMet(a, e.value)) e.key,
+            };
+    }
+  }
+
+  /// Tawaran "jadikan kebiasaan": ukuran Badan yang terpenuhi di 4 dari 7 hari terakhir dan belum jadi kebiasaan.
+  List<({String auto, String name, int icon, int days})> get habitOffers => [
+    for (final e in habitAutos.entries)
+      if (!habits.any((h) => h.auto == e.key) && !isDismissed('habit_${e.key}'))
+        if (last7.where((d) => _autoMet(e.key, bodyOn(d))).length case final n when n >= 4) (auto: e.key, name: e.value.name, icon: e.value.icon, days: n),
+  ];
+
+  @override
+  void notifyListeners() {
+    _refreshAutoHabits();
+    super.notifyListeners();
+  }
+
+  void addHabit(String name, int icon, {String? auto}) {
+    habits.add(Habit(id: newId(), name: name.trim(), icon: icon, auto: auto));
     _saveHabits();
     notifyListeners();
   }
