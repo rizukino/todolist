@@ -211,27 +211,39 @@ class BeresStore extends ChangeNotifier {
   }
 
   /// Tambah cepat dari satu kalimat: "bayar listrik tiap tgl 20 jam 7 malam #rumah".
-  Task addQuick(String text, {DateTime? day}) {
-    final p = parseQuick(text, _clock());
-    final rawTitle = p.title.isEmpty ? text.trim() : p.title;
-    final t = Task(
-      id: newId(),
-      listId: (guessList(p, text) ?? inbox).id,
-      title: rawTitle.length > 500 ? rawTitle.substring(0, 500) : rawTitle,
-      notes: p.notes,
-      dueDate: p.dueDate ?? (day == null ? today : dateOnly(day)),
-      dueMinutes: p.minutes,
-      reminders: {...p.reminders},
-      repeat: p.repeat,
-      priority: p.priority ?? Priority.medium,
-      sortOrder: _tasks.length,
-    );
-    _addSteps(t, p.steps);
-    _tasks.add(t);
-    _sync(repo.upsert(t));
+  /// Satu ketikan bisa jadi beberapa tugas: kerjaan ke Kerja, urusan anak ke Rumah, pengingat dengan sasaran sendiri
+  /// jadi tugas sendiri. Lihat [understand].
+  List<Task> addText(String text, {DateTime? day}) {
+    final drafts = understand(text, _clock(), listFor: (s) => guessList(parseQuick(s, _clock()), s)?.name);
+    if (drafts.isEmpty) return const [];
+    final added = <Task>[];
+    for (final d in drafts) {
+      final title = d.title.trim().isEmpty ? text.trim() : d.title.trim();
+      final t = Task(
+        id: newId(),
+        listId: (_listNamed(d.listName) ?? inbox).id,
+        title: title.length > 500 ? title.substring(0, 500) : title,
+        notes: d.notes,
+        dueDate: d.dueDate ?? (day == null ? today : dateOnly(day)),
+        dueMinutes: d.minutes,
+        reminders: {...d.reminders},
+        repeat: d.repeat,
+        priority: d.priority ?? Priority.medium,
+        sortOrder: _tasks.length,
+      );
+      _addSteps(t, d.steps);
+      _tasks.add(t);
+      _sync(repo.upsert(t));
+      added.add(t);
+    }
     notifyListeners();
-    return t;
+    return added;
   }
+
+  /// Tugas pertama dari [addText] (dipakai di tempat yang hanya butuh satu).
+  Task addQuick(String text, {DateTime? day}) => addText(text, day: day).first;
+
+  TaskList? _listNamed(String? n) => n == null ? null : lists.where((l) => !l.isInbox && l.name.toLowerCase() == n.toLowerCase()).firstOrNull;
 
   /// Langkah dari kalimat, satu per satu. Di daftar belanja, harga di ujung ikut terbaca ("telur 28rb").
   void _addSteps(Task t, List<String> steps) {
@@ -278,37 +290,67 @@ class BeresStore extends ChangeNotifier {
         'brief',
       },
     ),
-    ('Rumah', {'cuci', 'masak', 'setrika', 'nyapu', 'ngepel', 'galon', 'listrik', 'pdam', 'kamar', 'dapur', 'anak', 'sekolah'}),
+    ('Rumah', {'cuci', 'masak', 'setrika', 'nyapu', 'ngepel', 'galon', 'listrik', 'pdam', 'kamar', 'dapur', 'anak', 'anak-anak', 'jemput', 'sekolah', 'les'}),
   ];
 
   /// Rapikan tugas lama yang judulnya berupa kalimat panjang: judul, langkah, list, jadwal, pengingat.
   /// Mengembalikan fungsi Urungkan.
-  VoidCallback tidyFromTitle(Task t) {
+  VoidCallback tidyFromTitle(Task t) => tidyTitle(t).undo;
+
+  /// Seperti [addText], untuk tugas yang sudah ada: draf pertama mengisi tugas ini, sisanya jadi tugas baru.
+  ({List<Task> extra, VoidCallback undo}) tidyTitle(Task t) {
     final before = (t.title, t.listId, t.notes, t.dueDate, t.dueMinutes, {...t.reminders}, t.priority, [...t.subtasks], t.repeat);
-    final p = parseQuick(t.title, _clock());
-    if (p.title.isNotEmpty) t.title = p.title;
-    if (t.listId == inbox.id) t.listId = (guessList(p, before.$1) ?? inbox).id;
-    if (p.notes.isNotEmpty) t.notes = t.notes.isEmpty ? p.notes : '${t.notes}\n${p.notes}';
-    if (p.dueDate != null) t.dueDate = p.dueDate;
-    if (p.minutes != null) t.dueMinutes = p.minutes;
-    if (p.repeat.repeats) t.repeat = p.repeat;
-    if (p.priority != null) t.priority = p.priority!;
-    t.reminders.addAll(p.reminders);
-    _addSteps(t, p.steps);
+    final drafts = understand(t.title, _clock(), listFor: (s) => guessList(parseQuick(s, _clock()), s)?.name);
+    final extra = <Task>[];
+    if (drafts.isNotEmpty) {
+      final d = drafts.first;
+      if (d.title.isNotEmpty) t.title = d.title;
+      if (t.listId == inbox.id) t.listId = (_listNamed(d.listName) ?? inbox).id;
+      if (d.notes.isNotEmpty) t.notes = t.notes.isEmpty ? d.notes : '${t.notes}\n${d.notes}';
+      if (d.dueDate != null) t.dueDate = d.dueDate;
+      if (d.minutes != null) t.dueMinutes = d.minutes;
+      if (d.repeat.repeats) t.repeat = d.repeat;
+      if (d.priority != null) t.priority = d.priority!;
+      t.reminders.addAll(d.reminders);
+      _addSteps(t, d.steps);
+      for (final o in drafts.skip(1)) {
+        final n = Task(
+          id: newId(),
+          listId: (_listNamed(o.listName) ?? inbox).id,
+          title: o.title,
+          dueDate: o.dueDate ?? t.dueDate,
+          dueMinutes: o.minutes,
+          reminders: {...o.reminders},
+          repeat: o.repeat,
+          priority: o.priority ?? Priority.medium,
+          sortOrder: _tasks.length,
+        );
+        _addSteps(n, o.steps);
+        _tasks.add(n);
+        _sync(repo.upsert(n));
+        extra.add(n);
+      }
+    }
     save(t);
-    return () {
-      t
-        ..title = before.$1
-        ..listId = before.$2
-        ..notes = before.$3
-        ..dueDate = before.$4
-        ..dueMinutes = before.$5
-        ..reminders = before.$6
-        ..priority = before.$7
-        ..subtasks = before.$8
-        ..repeat = before.$9;
-      save(t);
-    };
+    return (
+      extra: extra,
+      undo: () {
+        for (final n in extra) {
+          _remove(n.id);
+        }
+        t
+          ..title = before.$1
+          ..listId = before.$2
+          ..notes = before.$3
+          ..dueDate = before.$4
+          ..dueMinutes = before.$5
+          ..reminders = before.$6
+          ..priority = before.$7
+          ..subtasks = before.$8
+          ..repeat = before.$9;
+        save(t);
+      },
+    );
   }
 
   /// Simpan perubahan pada task (setelah diedit di layar detail).

@@ -114,15 +114,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   /// Ajakan merapikan judul yang berupa kalimat panjang berisi daftar (tugas lama, atau judul yang diketik ulang).
   String? _tidyHint(Task t) {
     if (t.subtasks.isNotEmpty) return null;
-    final p = parseQuick(t.title, DateTime.now());
-    if (p.steps.isEmpty) return null;
-    final list = t.listId == widget.store.inbox.id ? widget.store.guessList(p, t.title) : null;
-    return 'Rapikan jadi ${p.steps.length} langkah${list == null ? '' : ' di ${list.name}'}';
+    final store = widget.store;
+    final drafts = understand(t.title, DateTime.now(), listFor: (s) => store.guessList(parseQuick(s, DateTime.now()), s)?.name);
+    if (drafts.length > 1) return 'Rapikan jadi ${drafts.length} ${_noun()}';
+    final d = drafts.firstOrNull;
+    if (d == null || d.steps.isEmpty) return null;
+    final list = t.listId == store.inbox.id ? d.listName : null;
+    return 'Rapikan jadi ${d.steps.length} langkah${list == null ? '' : ' di $list'}';
   }
+
+  String _noun() => BeresTokens.of(context).voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
 
   void _tidy(Task t) {
     _typing?.cancel();
-    final undo = widget.store.tidyFromTitle(t);
+    final (:extra, :undo) = widget.store.tidyTitle(t);
     _title.text = t.title;
     _notes.text = t.notes;
     setState(() {});
@@ -132,7 +137,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         SnackBar(
           persist: false,
 
-          content: Text('Dirapikan: ${t.subtasks.length} langkah'),
+          content: Text(extra.isEmpty ? 'Dirapikan: ${t.subtasks.length} langkah' : 'Dirapikan jadi ${extra.length + 1} ${_noun()}'),
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () {

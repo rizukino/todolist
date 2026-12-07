@@ -116,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: KeyedSubtree(
                           key: ValueKey(_tab),
                           child: switch (_tab) {
-                            0 => TodayView(store: store, onMe: () => _go(4), onFocus: _openFocus, focusLabel: _focusLeft, onWrite: _write),
+                            0 => TodayView(store: store, onMe: () => _go(4), onFocus: _openFocus, focusLabel: _focusLeft),
                             1 => CalendarView(store: store),
                             3 => HabitsView(store: store),
                             _ => MeView(store: store),
@@ -126,9 +126,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                _TabBar(index: _tab, onTap: _go, onAdd: _write),
               ],
             ),
+          ),
+          // Tab bar sebagai bottomNavigationBar: snackbar (mis. "dihapus · Batalkan") muncul di atasnya, tidak menutupinya.
+          bottomNavigationBar: Align(
+            heightFactor: 1,
+            alignment: Alignment.bottomCenter,
+            child: _TabBar(index: _tab, onTap: _go, onAdd: _write),
           ),
         );
       },
@@ -264,6 +269,7 @@ class _TabBar extends StatelessWidget {
       // Satu penanda yang meluncur ke tab yang dipilih (pegas seperti Ritme HR).
       child: CenteredBody(
         alignment: Alignment.center,
+        heightFactor: 1,
         child: LayoutBuilder(
           builder: (context, box) {
             final slot = box.maxWidth / _items.length, bar = k.id == BeresThemeId.tangguh;
@@ -347,6 +353,7 @@ class _TabBar extends StatelessWidget {
 
   /// Tombol tengah yang menonjol: menulis tugas, di tempat jempol paling mudah menjangkau.
   Widget _center(BeresTokens k, IconData icon) => Center(
+    heightFactor: 1,
     child: Container(
       width: 56,
       height: 52,
@@ -403,9 +410,9 @@ class _WriteSheetState extends State<_WriteSheet> {
       _focus.requestFocus();
       return;
     }
-    final t = widget.store.addQuick(v);
+    final added = widget.store.addText(v);
     _c.clear();
-    setState(() => _added.add(t));
+    setState(() => _added.addAll(added));
     _focus.requestFocus();
   }
 
@@ -415,7 +422,12 @@ class _WriteSheetState extends State<_WriteSheet> {
     final copy = BeresCopy.of(k.voice);
     final noun = k.voice == BeresThemeId.tangguh ? 'misi' : 'tugas';
     final today = widget.store.today;
-    final preview = _c.text.trim().isEmpty ? const <(String, String)>[] : parseQuick(_c.text, DateTime.now()).chipItems(today);
+    final store = widget.store;
+    final drafts = _c.text.trim().isEmpty
+        ? const <TaskDraft>[]
+        : understand(_c.text, DateTime.now(), listFor: (s) => store.guessList(parseQuick(s, DateTime.now()), s)?.name);
+    // Satu tugas: ringkasan seperti biasa. Beberapa tugas: tiap tugas dengan judul ringkasnya.
+    final preview = drafts.length == 1 ? drafts.single.chipItems(today) : const <(String, String)>[];
     _c.mark = k.isDark ? k.primary : k.strong;
     final empty = _c.text.trim().isEmpty;
     return Padding(
@@ -434,10 +446,7 @@ class _WriteSheetState extends State<_WriteSheet> {
               children: [
                 Text(_added.isEmpty ? 'Tulis $noun' : '${_added.length} $noun ditambahkan', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(
-                  'Tulis seperti ngobrol. Tanggal, jam, penting, pengingat, dan "antara lain ..." untuk langkah ikut terbaca.',
-                  style: TextStyle(fontSize: 13, color: k.muted, height: 1.4),
-                ),
+                Text('Tulis seperti ngobrol. Jam, pengingat, dan daftarnya ikut terbaca.', style: TextStyle(fontSize: 13, color: k.muted, height: 1.4)),
                 // Yang baru saja ditulis, supaya terlihat masuk (lembar ini menutupi daftarnya).
                 for (final t in _added.reversed.take(3))
                   Padding(
@@ -454,7 +463,13 @@ class _WriteSheetState extends State<_WriteSheet> {
                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                         ),
-                        Text(_when(t, today), style: TextStyle(fontSize: 12.5, color: k.muted)),
+                        Text(
+                          [
+                            _when(t, today),
+                            if (t.listId != store.inbox.id) store.lists.firstWhere((l) => l.id == t.listId, orElse: () => store.inbox).name,
+                          ].where((x) => x.isNotEmpty).join(' · '),
+                          style: TextStyle(fontSize: 12.5, color: k.muted),
+                        ),
                       ],
                     ),
                   ),
@@ -462,33 +477,39 @@ class _WriteSheetState extends State<_WriteSheet> {
                 AnimatedSize(
                   duration: Motion.fast,
                   curve: Motion.emphasized,
-                  child: preview.isEmpty
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
+                  child: drafts.length > 1
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (final (kind, label) in preview)
-                                Container(
-                                  padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
-                                  decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.controlRadius)),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                              Text(
+                                'Jadi ${drafts.length} $noun',
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: k.muted),
+                              ),
+                              for (final d in drafts)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Icon(_chipIcon(kind), size: 14, color: k.onStrong),
-                                      const SizedBox(width: 5),
                                       Text(
-                                        label,
-                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.onStrong),
+                                        d.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                                       ),
+                                      const SizedBox(height: 4),
+                                      _chips(k, d.chipItems(today)),
                                     ],
                                   ),
                                 ),
                             ],
                           ),
-                        ),
+                        )
+                      : preview.isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(padding: const EdgeInsets.only(bottom: 8), child: _chips(k, preview)),
                 ),
                 Row(
                   children: [
@@ -769,6 +790,29 @@ class TaskTile extends StatelessWidget {
 }
 
 /// Kapan tugas yang baru ditulis jatuh tempo, singkat: Hari ini, Besok, atau tanggalnya.
+Widget _chips(BeresTokens k, List<(String, String)> items) => Wrap(
+  spacing: 6,
+  runSpacing: 6,
+  children: [
+    for (final (kind, label) in items)
+      Container(
+        padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+        decoration: BoxDecoration(color: k.strong, borderRadius: BorderRadius.circular(k.controlRadius)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_chipIcon(kind), size: 14, color: k.onStrong),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.onStrong),
+            ),
+          ],
+        ),
+      ),
+  ],
+);
+
 String _when(Task t, DateTime today) {
   final d = t.dueDate == null ? null : dateOnly(t.dueDate!);
   if (d == null) return '';

@@ -268,12 +268,7 @@ class _Steps extends StatelessWidget {
   Future<void> _enable(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     if (!await requestSteps()) {
-      messenger.showSnackBar(
-        const SnackBar(
-          persist: false,
-          content: Text('Izin Aktivitas fisik belum diberi. Bisa dinyalakan nanti di Setelan HP.'),
-        ),
-      );
+      messenger.showSnackBar(const SnackBar(persist: false, content: Text('Izin Aktivitas fisik belum diberi. Bisa dinyalakan nanti di Setelan HP.')));
       return;
     }
     store.enableSteps();

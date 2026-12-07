@@ -234,6 +234,9 @@ QuickParse parseQuick(String input, DateTime now) {
         } else if (h >= 6 && h < 12) {
           h += 12;
         }
+      // Tanpa pagi/siang/sore/malam: jam 1-5 hampir selalu sore ("jam 5 pulang kantor").
+      case null when h >= 1 && h <= 5:
+        h += 12;
     }
     if (h < 24 && mm < 60) minutes = h * 60 + mm;
   }
@@ -283,7 +286,7 @@ final _metaSentence = RegExp(
 );
 
 /// Pemisah antar langkah: koma, titik koma, baris baru, "+", atau kata sambung.
-final _itemSep = RegExp(r'\s*(?:[,;\n]|\s\+\s)\s*|\s+(?:dan|lalu|terus|trus|serta|sama|abis\s+itu|habis\s+itu)\s+', caseSensitive: false);
+final _itemSep = RegExp(r'\s*(?:[,;\n]|\s\+\s)\s*|\s+(?:dan|lalu|terus|trus|serta|abis\s+itu|habis\s+itu|setelah\s+itu)\s+', caseSensitive: false);
 
 String _cap(String x) => x.isEmpty ? x : x[0].toUpperCase() + x.substring(1);
 
@@ -291,6 +294,7 @@ String _cap(String x) => x.isEmpty ? x : x[0].toUpperCase() + x.substring(1);
 String _clean(String x) => x
     .replaceAll(RegExp(r'[ \t]+'), ' ')
     .trim()
+    .replaceFirst(RegExp(r'^[\s,.;:!?]+'), '')
     .replaceFirst(RegExp(r'^(?:[-*•·]|\d{1,2}[.)])\s*'), '')
     .replaceFirst(RegExp(r'^(?:dan|lalu|terus|trus|serta|sama|juga)\s+', caseSensitive: false), '')
     .replaceFirst(RegExp(r'[\s.,;:!?]+$'), '')
@@ -384,4 +388,414 @@ String rupiah(int v) {
     out.write(s[i]);
   }
   return out.toString();
+}
+
+// ======================================================================
+// Memahami kalimat: satu ketikan bisa jadi beberapa tugas
+// ======================================================================
+
+/// Satu tugas hasil membaca kalimat.
+class TaskDraft {
+  TaskDraft({
+    required this.title,
+    this.steps = const [],
+    this.dueDate,
+    this.minutes,
+    this.reminders = const {},
+    this.priority,
+    this.repeat = const RepeatRule.none(),
+    this.listName,
+    this.notes = '',
+  });
+  final String title;
+  final List<String> steps;
+  final DateTime? dueDate;
+  final int? minutes;
+  final Set<ReminderOffset> reminders;
+  final Priority? priority;
+  final RepeatRule repeat;
+
+  /// Nama list yang ditebak (null = Inbox).
+  final String? listName;
+  final String notes;
+
+  /// Ringkasan untuk pratinjau saat mengetik, sama seperti [QuickParse.chipItems].
+  List<(String, String)> chipItems(DateTime today) => QuickParse(
+    title: title,
+    dueDate: dueDate,
+    minutes: minutes,
+    repeat: repeat,
+    priority: priority,
+    listName: listName,
+    steps: steps,
+    reminders: reminders,
+  ).chipItems(today);
+}
+
+/// Kata kerja yang sering membuka tugas. Dipakai untuk meneruskan kata kerja ke barang berikutnya
+/// ("cek A, B, C" -> cek A, cek B, cek C) dan untuk judul ringkas.
+const _verbs = {
+  'cek',
+  'kirim',
+  'telpon',
+  'hubungi',
+  'kontak',
+  'chat',
+  'balas',
+  'bales',
+  'email',
+  'beli',
+  'belanja',
+  'bayar',
+  'ambil',
+  'antar',
+  'anter',
+  'jemput',
+  'bikin',
+  'buat',
+  'tulis',
+  'edit',
+  'upload',
+  'posting',
+  'post',
+  'review',
+  'revisi',
+  'rapat',
+  'meeting',
+  'benerin',
+  'perbaiki',
+  'servis',
+  'siapkan',
+  'siapin',
+  'beresin',
+  'cuci',
+  'masak',
+  'setrika',
+  'bersihin',
+  'urus',
+  'cari',
+  'print',
+  'cetak',
+  'scan',
+  'transfer',
+  'setor',
+  'lapor',
+  'bahas',
+  'diskusi',
+  'presentasi',
+  'jadwalin',
+  'atur',
+  'pesan',
+  'order',
+  'booking',
+  'daftar',
+  'isi',
+  'tanya',
+  'minta',
+  'konfirmasi',
+  'follow',
+  'followup',
+  'shooting',
+  'foto',
+  'rekam',
+  'latihan',
+  'olahraga',
+  'lari',
+  'belajar',
+  'baca',
+  'nonton',
+  'tidur',
+  'minum',
+  'makan',
+  'mandi',
+  'jalan',
+  'pulang',
+  'berangkat',
+  'ke',
+  'temui',
+  'ketemu',
+  'cicil',
+};
+
+/// Kata yang tidak dipakai untuk menebak topik judul.
+const _stop = {
+  'yang',
+  'untuk',
+  'buat',
+  'di',
+  'ke',
+  'dari',
+  'dan',
+  'atau',
+  'dengan',
+  'ini',
+  'itu',
+  'aku',
+  'saya',
+  'kamu',
+  'nya',
+  'juga',
+  'lagi',
+  'sama',
+  'ada',
+  'mau',
+  'akan',
+  'harus',
+  'perlu',
+  'udah',
+  'sudah',
+  'belum',
+  'aja',
+  'saja',
+  'para',
+  'semua',
+  'beberapa',
+  'hari',
+  'besok',
+  'nanti',
+};
+
+/// Bahasa chat -> baku secukupnya, supaya aturan baca lain berlaku ("ntr mau ngecek ... sebelom jam 5").
+String normalizeChat(String input) {
+  const words = {
+    'yg': 'yang',
+    'dgn': 'dengan',
+    'utk': 'untuk',
+    'krn': 'karena',
+    'tlg': 'tolong',
+    'jgn': 'jangan',
+    'sblm': 'sebelum',
+    'sebelom': 'sebelum',
+    'sblum': 'sebelum',
+    'ngecek': 'cek',
+    'ngecheck': 'cek',
+    'ngechek': 'cek',
+    'check': 'cek',
+    'ngedit': 'edit',
+    'ngirim': 'kirim',
+    'nelpon': 'telpon',
+    'nelfon': 'telpon',
+    'telfon': 'telpon',
+    'nyari': 'cari',
+    'ngurus': 'urus',
+    'ntar': 'nanti',
+    'ntr': 'nanti',
+    'nnti': 'nanti',
+    'entar': 'nanti',
+    'mo': 'mau',
+    'pengen': 'mau',
+    'ama': 'sama',
+    'ngebales': 'bales',
+    'ngepost': 'posting',
+    'ngupload': 'upload',
+    'nyiapin': 'siapin',
+    'ngebenerin': 'benerin',
+    'ngejemput': 'jemput',
+    'nganter': 'anter',
+  };
+  var s = input.replaceAllMapped(RegExp(r'[A-Za-z]+'), (m) => words[m[0]!.toLowerCase()] ?? m[0]!);
+  // Ulang dengan angka 2: "anak2" -> "anak-anak".
+  s = s.replaceAllMapped(RegExp(r'\b([A-Za-z]{3,})2\b'), (m) => '${m[1]}-${m[1]}');
+  return s;
+}
+
+/// Ringkas satu barang: "cek daftar konten yang mau diupload" -> "cek konten untuk diupload".
+String _compress(String x) => _clean(
+  x
+      .replaceAll(RegExp(r'\b(?:yang|yg)\s+(?:mau|akan|harus|perlu|bakal|mesti)\s+', caseSensitive: false), 'untuk ')
+      .replaceAll(RegExp(r'\b(?:dong|ya|sih|deh|nih|aja|saja)\b', caseSensitive: false), ' ')
+      .replaceFirstMapped(RegExp(r'^((?:' + _verbRe + r')\s+)daftar\s+', caseSensitive: false), (m) => m[1]!)
+      .replaceFirst(RegExp(r'^(?:terakhir|pertama|kedua|ketiga|lalu|terus|trus|abis\s+itu|habis\s+itu|setelah\s+itu|juga|sama)\s+', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s+'), ' '),
+);
+
+final _verbRe = _verbs.map(RegExp.escape).join('|');
+
+String? _verbOf(String item) {
+  final w = item.trim().split(RegExp(r'\s+')).first.toLowerCase();
+  return _verbs.contains(w) ? w : null;
+}
+
+/// "mau cek A, B, C, kontak X, dan terakhir Y" -> barang dengan kata kerja yang diteruskan.
+/// Null kalau kalimatnya bukan daftar (kurang dari tiga bagian).
+List<String>? _leadList(String text) {
+  final parts = [for (final p in text.split(_itemSep)) _clean(p)].where((p) => p.isNotEmpty).toList();
+  if (parts.length < 3) return null;
+  parts[0] = parts[0].replaceFirst(
+    RegExp(r'^(?:(?:nanti|aku|saya|gue|gw|terus|trus|hari\s+ini)\s+)*(?:mau|akan|harus|perlu|ingin|kudu|wajib|bakal)\s+', caseSensitive: false),
+    '',
+  );
+  String? lead;
+  final out = <String>[];
+  for (final raw in parts) {
+    var item = _compress(raw);
+    if (item.isEmpty) continue;
+    final v = _verbOf(item);
+    if (v != null) {
+      lead ??= v;
+    } else if (lead != null) {
+      item = '$lead $item';
+    }
+    out.add(_cap(item));
+  }
+  return out.length < 2 ? null : out;
+}
+
+/// Judul ringkas dari beberapa langkah: kata kerja yang paling sering + topik yang berulang.
+/// [Cek konten untuk diupload, Cek konten untuk diedit, Kontak vendor meta ads, Benerin meta ads] -> "Cek konten & meta ads".
+String summarize(List<String> items, {String? listName}) {
+  final verbs = <String, int>{};
+  for (final i in items) {
+    final v = _verbOf(i);
+    if (v != null) verbs[v] = (verbs[v] ?? 0) + 1;
+  }
+  final top = verbs.entries.where((e) => e.value * 2 >= items.length).map((e) => e.key).firstOrNull;
+  final count = <String, int>{}, order = <String>[];
+  final tokens = [
+    for (final i in items) [for (final w in RegExp(r'[a-z0-9-]+').allMatches(i.toLowerCase())) w[0]!],
+  ];
+  bool skip(String w) => w.length < 3 || _stop.contains(w) || _verbs.contains(w) || RegExp(r'^di[a-z]{4,}$').hasMatch(w);
+  for (final t in tokens) {
+    for (final w in t.toSet()) {
+      if (skip(w)) continue;
+      if (!count.containsKey(w)) order.add(w);
+      count[w] = (count[w] ?? 0) + 1;
+    }
+  }
+  final rep = order.where((w) => count[w]! >= 2).toList();
+  // Gabungkan kata yang selalu berdampingan ("meta ads").
+  final topics = <String>[];
+  for (var i = 0; i < rep.length; i++) {
+    final w = rep[i];
+    if (i + 1 < rep.length && tokens.any((t) => [for (var j = 0; j + 1 < t.length; j++) '${t[j]} ${t[j + 1]}'].contains('$w ${rep[i + 1]}'))) {
+      topics.add('$w ${rep[i + 1]}');
+      i++;
+    } else {
+      topics.add(w);
+    }
+  }
+  if (topics.isEmpty) {
+    if (items.length == 2 && (items[0].length + items[1].length) <= 40) return '${items[0]} & ${items[1][0].toLowerCase()}${items[1].substring(1)}';
+    return listName == null ? items.first : 'Urusan ${listName.toLowerCase()}';
+  }
+  final topic = topics.take(2).join(' & ');
+  return _cap('${top ?? 'urus'} $topic');
+}
+
+/// Pahami satu ketikan jadi satu atau beberapa tugas.
+/// - Kalimat pengingat dengan sasaran sendiri ("ingetin aku 10 menit sebelum jam 5 untuk jemput anak") jadi tugas sendiri.
+/// - Daftar dengan kata kerja ("mau cek A, B, C, kontak X") jadi langkah yang ringkas, judulnya diringkas.
+/// - Langkah dari bidang berbeda ([listFor] menebak list tiap langkah) dipisah jadi tugas per list.
+List<TaskDraft> understand(String input, DateTime now, {String? Function(String text)? listFor}) {
+  final text = normalizeChat(input).trim();
+  if (text.isEmpty) return const [];
+  final today = dateOnly(now);
+  final remindRe = RegExp(r'^(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind|alarm)\b', caseSensitive: false);
+  final clauses = text
+      .split(RegExp(r'(?<=[.!?])\s+|\n+|,\s*(?=(?:tolong\s+)?(?:ingetin|ingatkan|ingatin|ingetkan|remind|alarm)\b)', caseSensitive: false))
+      .map((c) => c.trim())
+      .where((c) => c.isNotEmpty)
+      .toList();
+
+  final extra = <TaskDraft>[];
+  final main = <String>[];
+  final mainReminders = <ReminderOffset>{};
+  for (final c in clauses) {
+    if (clauses.length > 1 && remindRe.hasMatch(c)) {
+      final p = parseQuick(c, now);
+      final rest = p.title;
+      final forM = RegExp(r'\b(?:untuk|buat|biar|supaya|pas)\s+(.+)$', caseSensitive: false).firstMatch(rest);
+      final target = _compress(
+        (forM?[1] ?? rest).replaceAll(RegExp(r'\b(?:aku|saya|gue|gw|ya|dong|pulang\s+kantor|pulang\s+kerja)\b', caseSensitive: false), ' '),
+      );
+      if (target.split(' ').where((w) => w.length > 1).isEmpty) {
+        mainReminders.addAll(p.reminders);
+        continue;
+      }
+      extra.add(
+        TaskDraft(
+          title: _cap(target),
+          dueDate: p.dueDate ?? today,
+          minutes: p.minutes,
+          reminders: p.reminders.isEmpty ? {ReminderOffset.atDue} : p.reminders,
+          priority: p.priority,
+          listName: p.listName ?? listFor?.call(target),
+        ),
+      );
+    } else {
+      main.add(c);
+    }
+  }
+
+  final drafts = <TaskDraft>[];
+  if (main.isNotEmpty) {
+    final mainText = main.join(' ');
+    final p = parseQuick(mainText, now);
+    var title = p.title;
+    var steps = [for (final s in p.steps) _cap(_compress(s))];
+    var summarized = false;
+    if (steps.isEmpty) {
+      final lead = _leadList(title);
+      if (lead != null) {
+        steps = lead;
+        summarized = true;
+      }
+    }
+    // Belanja: "beli telur, susu, roti" -> Belanja dengan barangnya.
+    if (summarized && steps.every((s) => const {'beli', 'belanja'}.contains(_verbOf(s)) || _verbOf(s) == null)) {
+      title = 'Belanja';
+      steps = [for (final s in steps) _cap(s.replaceFirst(RegExp(r'^(?:beli|belanja)\s+', caseSensitive: false), ''))];
+      summarized = false;
+    }
+    // Langkah yang sudah jadi tugas pengingat tidak diulang.
+    bool same(String a, String b) {
+      Set<String> w(String x) => RegExp(r'[a-z0-9-]{3,}').allMatches(x.toLowerCase()).map((m) => m[0]!).toSet();
+      final x = w(a), y = w(b);
+      return x.isNotEmpty && y.isNotEmpty && x.intersection(y).length * 2 >= (x.length < y.length ? x.length : y.length) + 1;
+    }
+
+    steps = steps.where((s) => !extra.any((e) => same(s, e.title))).toList();
+
+    // Kelompokkan menurut list; langkah tanpa petunjuk ikut kelompok terbesar.
+    final explicit = p.listName;
+    final groups = <String?, List<String>>{};
+    if (explicit == null && listFor != null && steps.length >= 2) {
+      for (final s in steps) {
+        (groups[listFor(s)] ??= []).add(s);
+      }
+    }
+    final named = groups.keys.whereType<String>().toList();
+    TaskDraft draft(String t, List<String> st, String? list, {bool withNotes = false}) => TaskDraft(
+      title: t,
+      steps: st,
+      dueDate: p.dueDate,
+      minutes: p.minutes,
+      reminders: {...p.reminders, ...mainReminders},
+      priority: p.priority,
+      repeat: p.repeat,
+      listName: list,
+      notes: withNotes ? p.notes : '',
+    );
+    if (named.length >= 2) {
+      final loose = groups[null] ?? const <String>[];
+      named.sort((a, b) => groups[b]!.length.compareTo(groups[a]!.length));
+      for (final (i, name) in named.indexed) {
+        final st = [...groups[name]!, if (i == 0) ...loose];
+        if (st.length == 1) {
+          drafts.add(draft(st.single, const [], name));
+        } else {
+          drafts.add(draft(i == 0 && !summarized && title.isNotEmpty ? title : summarize(st, listName: name), st, name, withNotes: i == 0));
+        }
+      }
+    } else {
+      final list = explicit ?? (named.isEmpty ? listFor?.call(mainText) : named.single);
+      if (summarized) title = summarize(steps, listName: list);
+      if (steps.length == 1 && title.isEmpty) {
+        title = steps.single;
+        steps = [];
+      }
+      if (title.isNotEmpty || steps.isNotEmpty) drafts.add(draft(title.isEmpty ? steps.removeAt(0) : title, steps, list, withNotes: true));
+    }
+  }
+  return [...drafts, ...extra];
 }

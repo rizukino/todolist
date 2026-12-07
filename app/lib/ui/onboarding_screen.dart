@@ -151,7 +151,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 children: [
                   _TopBar(step: _step, total: _questions, onBack: _step == 0 ? null : () => _go(_step - 1), onSkip: () => _go(_questions)),
-                  _OnboardScene(step: _step, name: _name.text, areas: _areas.length, type: _type, mood: _step >= 3 ? _mood : null),
+                  // Di pertanyaan tipe, gambar disembunyikan: pilihannya bicara soal gaya, bukan pemandangan.
+                  AnimatedSize(
+                    duration: context.motion(Motion.fast),
+                    curve: Motion.emphasized,
+                    child: _step == 2
+                        ? const SizedBox(width: double.infinity)
+                        : _OnboardScene(step: _step, name: _name.text, areas: _areas.length, type: _type, mood: _step >= 3 ? _mood : null),
+                  ),
                   Expanded(child: ClipRect(child: switcher)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),

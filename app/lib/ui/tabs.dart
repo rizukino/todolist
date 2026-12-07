@@ -252,7 +252,7 @@ class _CalendarViewState extends State<CalendarView> {
     final c = TextEditingController();
     final k = BeresTokens.of(context);
     void save(BuildContext ctx) {
-      if (c.text.trim().isNotEmpty) widget.store.addQuick(c.text, day: _day);
+      if (c.text.trim().isNotEmpty) widget.store.addText(c.text, day: _day);
       Navigator.pop(ctx);
     }
 

@@ -221,7 +221,7 @@ void hapusTests() {
     tester.view.reset();
   });
 
-  testWidgets('Hari ini kosong mengajak menulis; Enter menambah tugas dan kolom tetap siap', (tester) async {
+  testWidgets('Hari ini kosong tanpa ajakan; tombol + membuka kolom, Enter menambah tugas dan kolom tetap siap', (tester) async {
     tester.view.physicalSize = const Size(720, 1480);
     tester.view.devicePixelRatio = 2;
     final s = await _store();
@@ -230,10 +230,8 @@ void hapusTests() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
     expect(s.todayTasks, isEmpty);
-    expect(find.text('Apa yang mau kamu beresin hari ini?'), findsOneWidget);
-    await tester.ensureVisible(find.text('Tulis tugas'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tulis tugas'));
+    expect(find.text('Apa yang mau kamu beresin hari ini?'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Tulis tugas'));
     await tester.pumpAndSettle();
     final field = find.byWidgetPredicate((w) => w is EditableText && w.focusNode.hasFocus);
     expect(field, findsOneWidget);

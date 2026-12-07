@@ -384,15 +384,19 @@ class ListDot extends StatelessWidget {
 
 /// Membatasi lebar isi di layar lebar (web/tablet) supaya tetap proporsional seperti ponsel.
 class CenteredBody extends StatelessWidget {
-  const CenteredBody({super.key, required this.child, this.alignment = Alignment.topCenter});
+  const CenteredBody({super.key, required this.child, this.alignment = Alignment.topCenter, this.heightFactor});
   final Widget child;
   final AlignmentGeometry alignment;
+
+  /// 1 = setinggi isinya (untuk bilah bawah); null = mengisi tinggi yang ada.
+  final double? heightFactor;
 
   static const double maxWidth = 600;
 
   @override
   Widget build(BuildContext context) => Align(
     alignment: alignment,
+    heightFactor: heightFactor,
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: maxWidth),
       child: child,

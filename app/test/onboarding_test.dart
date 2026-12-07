@@ -66,10 +66,12 @@ void main() {
     expect(tester.widget<FilledButton>(find.ancestor(of: find.text('Lanjut'), matching: find.byType(FilledButton))).onPressed, isNull);
     await tester.tap(find.bySemanticsLabel(RegExp('^Gas kalau udah mepet')));
     await _settle(tester);
-    expect(scene().k.id, BeresThemeId.tangguh, reason: 'tipe mepet mengubah pemandangan ke Midnight');
-    expect(scene().grown, 2, reason: 'dua kesibukan, dua elemen tumbuh');
+    // Di pertanyaan tipe tidak ada gambar; pemandangannya kembali di langkah berikut dengan dunia tipe itu.
+    expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is LandscapePainter), findsNothing);
     await tester.tap(find.text('Lanjut'));
     await _settle(tester);
+    expect(scene().k.id, BeresThemeId.tangguh, reason: 'tipe mepet mengubah pemandangan ke Midnight');
+    expect(scene().grown, 2, reason: 'dua kesibukan, dua elemen tumbuh');
 
     await tester.tap(find.bySemanticsLabel('Lumayan'));
     await tester.pump();
